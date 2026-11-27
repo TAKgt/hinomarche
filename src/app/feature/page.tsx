@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { potteryFeature } from "@/lib/pottery-feature";
+import { shoyuFeature } from "@/lib/shoyu-feature";
 import { FEATURES } from "@/lib/features";
 import { siteOrigin } from "@/lib/site-url";
 
-const features = [...FEATURES, potteryFeature];
+const features = [...FEATURES, potteryFeature, shoyuFeature];
 
 const title = "目的・商品から探す特集";
 const description =
