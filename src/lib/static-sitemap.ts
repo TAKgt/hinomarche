@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { potteryFeature } from "./pottery-feature";
 import { FEATURES } from "./features";
 import { REGIONS } from "./regions";
 import type { Category } from "./types";
@@ -22,7 +23,7 @@ export function staticSitemapEntries(
     { url: `${baseUrl}/deals` },
     { url: `${baseUrl}/feature` },
     { url: `${baseUrl}/region` },
-    ...FEATURES.map((feature) => ({
+    ...[...FEATURES, potteryFeature].map((feature) => ({
       url: `${baseUrl}/feature/${feature.slug}`,
     })),
     ...REGIONS.map((region) => ({

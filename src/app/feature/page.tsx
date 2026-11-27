@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
+import { potteryFeature } from "@/lib/pottery-feature";
 import { FEATURES } from "@/lib/features";
 import { siteOrigin } from "@/lib/site-url";
+
+const features = [...FEATURES, potteryFeature];
 
 const title = "目的・商品から探す特集";
 const description =
@@ -31,8 +34,8 @@ export default function FeatureIndexPage() {
       "@context": "https://schema.org",
       "@type": "ItemList",
       name: title,
-      numberOfItems: FEATURES.length,
-      itemListElement: FEATURES.map((feature, index) => ({
+      numberOfItems: features.length,
+      itemListElement: features.map((feature, index) => ({
         "@type": "ListItem",
         position: index + 1,
         url: `${origin}/feature/${feature.slug}`,
@@ -59,7 +62,7 @@ export default function FeatureIndexPage() {
 
       <section className="mx-auto max-w-6xl px-5 py-12 md:py-16">
         <div className="grid border-l border-t border-line md:grid-cols-2">
-          {FEATURES.map((feature, index) => (
+          {features.map((feature, index) => (
             <Link
               key={feature.slug}
               href={`/feature/${feature.slug}`}
