@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { potteryFeature } from "@/lib/pottery-feature";
 import { shoyuFeature } from "@/lib/shoyu-feature";
+import { towelFeature } from "@/lib/towel-feature";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getCategories, getPublishedProductPage, type SortKey } from "@/lib/db";
@@ -178,6 +179,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           </p>
           <nav className="collection-jump-links" aria-label="ページ内の案内">
             <a href="#category-products">商品を絞り込む</a>
+            {slug === "towel" && (
+              <Link href={`/feature/${towelFeature.slug}`}>
+                {towelFeature.shortTitle}する
+              </Link>
+            )}
             {slug === "food" && (
               <Link href={`/feature/${shoyuFeature.slug}`}>
                 {shoyuFeature.shortTitle}を読む
