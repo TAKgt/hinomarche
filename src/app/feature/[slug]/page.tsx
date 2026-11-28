@@ -1,3 +1,4 @@
+import { RiceCookerComparison } from "@/components/RiceCookerComparison";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -571,6 +572,8 @@ export default async function FeaturePage({ params }: Props) {
           </nav>
         </div>
       </header>
+
+      {slug === "rice-cookers" && <RiceCookerComparison />}
 
       {isGiftLanding && highlights[0] && (
         <div id="gift-candidate" className="collection-anchor">
