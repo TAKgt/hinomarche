@@ -1,3 +1,4 @@
+import { kitchenShopsFeature } from "@/lib/kitchen-shops-feature";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
@@ -7,7 +8,7 @@ import { towelFeature } from "@/lib/towel-feature";
 import { FEATURES } from "@/lib/features";
 import { siteOrigin } from "@/lib/site-url";
 
-const features = [...FEATURES, potteryFeature, shoyuFeature, towelFeature];
+const features = [...FEATURES, potteryFeature, shoyuFeature, towelFeature, kitchenShopsFeature];
 
 const title = "目的・商品から探す特集";
 const description =

@@ -1,3 +1,4 @@
+import { kitchenShopsFeature } from "@/lib/kitchen-shops-feature";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -272,6 +273,12 @@ export default async function RegionPage({ params }: Props) {
           <p className="mt-3 text-xs leading-relaxed text-sumi-soft">
             ※ 産地・工芸名は取得時の商品名に基づきます。AI日本度は推定であり、正確な生産国・原産地は販売ページでご確認ください。
           </p>
+
+          {region.slug === "tsubame-sanjo" && (
+            <Link href={`/feature/${kitchenShopsFeature.slug}`} className="guide-related-link">
+              {kitchenShopsFeature.shortTitle}を比較する →
+            </Link>
+          )}
 
           <nav className="collection-jump-links" aria-label="ページ内の案内">
             <a href="#products">商品を見る</a>
