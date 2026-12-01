@@ -1,4 +1,5 @@
 import { kitchenShopsFeature } from "@/lib/kitchen-shops-feature";
+import { towelFeature } from "@/lib/towel-feature";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -277,6 +278,11 @@ export default async function RegionPage({ params }: Props) {
           {region.slug === "tsubame-sanjo" && (
             <Link href={`/feature/${kitchenShopsFeature.slug}`} className="guide-related-link">
               {kitchenShopsFeature.shortTitle}を比較する →
+            </Link>
+          )}
+          {region.slug === "senshu" && (
+            <Link href={`/feature/${towelFeature.slug}`} className="guide-related-link">
+              今治・泉州・津・青梅のタオルの違いを比べる →
             </Link>
           )}
 
