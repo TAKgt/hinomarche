@@ -13,6 +13,17 @@ import { productSitemapEntries } from "./product-sitemap";
 import type { Product } from "./types";
 
 const now = new Date("2026-07-25T12:00:00.000Z");
+const comparison = {
+  productInputHash: "a".repeat(64),
+  primarySourceUrl: "https://manufacturer.example.jp/product",
+  sourceExcerpt: "原産国 日本",
+  retrievedAt: "2026-07-23T00:00:00.000Z",
+  humanVerifiedAt: "2026-07-24T00:00:00.000Z",
+  updatedAt: "2026-07-24T00:00:00.000Z",
+  hasIndependentComparison: true,
+  claimText: "仕様の比較",
+  sourceName: "製造元",
+};
 
 function product(overrides: Partial<Product> = {}): Product {
   return {
@@ -54,7 +65,7 @@ function product(overrides: Partial<Product> = {}): Product {
 }
 
 test("canonical: index可否にかかわらず商品URLへ正規化する", () => {
-  const current = buildProductMetadata(product(), now);
+  const current = buildProductMetadata(product(), now, comparison);
   const stale = buildProductMetadata(
     product({ fetchedAt: "2026-01-01T00:00:00.000Z" }),
     now,
@@ -99,6 +110,7 @@ test("sitemap: 商品ページと同じ品質判定で未達商品を除外す�
     [eligible, stale],
     "https://www.hinomarche.com",
     now,
+    new Map([[eligible.id, comparison], [stale.id, comparison]]),
   );
 
   assert.deepEqual(
@@ -134,6 +146,7 @@ test("販売元参照と一次情報出典を別々に評価する", () => {
   );
 
   const editorial = assessProductEditorialQuality({
+    productInputHash: "a".repeat(64),
     primarySourceUrl: "https://manufacturer.example.jp/products/knife",
     sourceExcerpt: "製造国：日本",
     retrievedAt: "2026-07-24T00:00:00.000Z",
@@ -148,8 +161,9 @@ test("改善後の復帰: URLや公開状態を変えずに再評価でsitemap�
   const recovered = product({ fetchedAt: "2026-07-25T00:00:00.000Z" });
   const baseUrl = "https://www.hinomarche.com";
 
-  assert.equal(productSitemapEntries([stale], baseUrl, now).length, 0);
-  assert.equal(productSitemapEntries([recovered], baseUrl, now).length, 1);
+  const evidence = new Map([[recovered.id, comparison]]);
+  assert.equal(productSitemapEntries([stale], baseUrl, now, evidence).length, 0);
+  assert.equal(productSitemapEntries([recovered], baseUrl, now, evidence).length, 1);
   assert.deepEqual(summarizeProductIndexQuality([stale], now), {
     total: 1,
     technicalEligible: 0,
@@ -185,4 +199,27 @@ test("改善後の復帰: URLや公開状態を変えずに再評価でsitemap�
       stored_consistency_issue: 0,
     },
   });
+});
+
+test("一次情報・人手確認・独自比較・現行商品との対応が欠けるとnoindexとsitemap除外が一致する", () => {
+  const item = product();
+  for (const entry of [
+    undefined,
+    { ...comparison, productInputHash: "b".repeat(64) },
+    { ...comparison, primarySourceUrl: "https://localhost/product" },
+    { ...comparison, sourceExcerpt: "" },
+    { ...comparison, retrievedAt: "invalid" },
+    { ...comparison, humanVerifiedAt: null },
+    { ...comparison, humanVerifiedAt: "2026-07-22T00:00:00Z" },
+    { ...comparison, humanVerifiedAt: "2027-01-01T00:00:00Z" },
+    { ...comparison, hasIndependentComparison: false },
+  ]) {
+    const map = entry ? new Map([[item.id, entry]]) : new Map();
+    assert.deepEqual(buildProductMetadata(item, now, entry).robots, { index: false, follow: true });
+    assert.deepEqual(productSitemapEntries([item], "https://example.com", now, map), []);
+    assert.equal(summarizeProductIndexQuality([item], now, map).indexable, 0);
+  }
+  const map = new Map([[item.id, comparison]]);
+  assert.equal(summarizeProductIndexQuality([item], now, map).indexable, 1);
+  assert.equal(assessProductIndexQuality(product({ priceUpdatedAt: null }), now, comparison).indexable, false);
 });

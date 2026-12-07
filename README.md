@@ -6,9 +6,9 @@
 2軸でユーザーが選べるのがコンセプト(※これは運営側の意図。サイト上でユーザーに向けて
 「選ぶのはあなた」等と説明する文言は載せない方針)。
 低スコア商品の表示は `SHOW_LOW_TIER=false` でいつでもオフにできる。
-TOPページとカテゴリの既定順は、AI日本度に加えて検索順位・レビュー・料率などの市場性シグナルを加味した
-「注目順」で表示する。
-商品詳細はProduct/BreadcrumbList構造化データを出力し、購入目的・商品別の15特集を
+カテゴリの「注目順」はAI日本度に加えて検索順位・レビュー・料率などを加味する。
+トップの高評価商品と注目商品は取得から30日以内の価格があるものを対象に、日本時間の月に合う商品を優先する。
+商品詳細はProduct/BreadcrumbList構造化データを出力し、購入目的・商品別の特集と選び方の解説を
 `/feature/*` で公開する。特集一覧は `/feature`、産地・工芸名別の一覧は `/region`、各7特集は `/region/*` で公開する。
 特集商品は公開済みDBから条件に合うものを自動抽出する。
 `/deals` では、楽天から直近48時間以内に取得した公開商品を、期間限定セール、送料無料、
@@ -91,6 +91,11 @@ TOP/カテゴリの「注目順」を有効にするには、続けて
 `supabase/migrations/021_product_promotions.sql` を実行します。次回の商品取り込みから
 楽天の販促条件が保存され、`/deals`へ自動反映されます。既存商品を推測で販促対象にはしません。
 
+商品詳細の検索登録と楽天の価格・在庫更新には、022適用後に次の順でSQLを適用します。
+
+1. `supabase/migrations/023_public_product_comparisons.sql` で公開済みの人手確認・独自比較を参照するビューを作ります。未適用の場合、商品詳細の登録候補は0件です。
+2. `supabase/migrations/024_rakuten_offer_checks.sql` で商品コードごとの在庫確認結果と確認日時の列を追加します。既存行は次の確認まで未取得のままです。
+
 ### 3. 商品を収集する
 
 ```bash
@@ -156,9 +161,8 @@ npm run audit:editorial-priority
 products全体をページングし、最終確認日、AI判定鮮度、販売元の商品参照、情報整合性、
 販売状態をtechnical基準として集計します。一次情報URL・原文抜粋・取得日・人手確認・
 独自比較情報はeditorial基準として別集計し、販売元リンクを一次情報出典とは扱いません。
-商品ID・商品名・URLは表示しません。technical品質未達の商品URLは削除せず、
-商品詳細を`noindex,follow`にしてsitemapから除外します。
-改善後は同じ判定を再実行して自動的にindex対象へ戻ります。
+商品ID・商品名・URLは表示しません。商品詳細の検索登録には両基準の通過と、現在の商品情報に対応する公開済みの比較が必要です。
+条件を欠く場合は同じURLで`noindex,follow`を出し、sitemapから除外します。販売先リンクはtechnical基準で判定します。
 
 公開商品の再確認順を、鮮度期限・サイト内ファネル・4つの優先テーマから
 読み取り専用で計画する場合:
@@ -212,10 +216,14 @@ DB更新は外部previewとは別承認です。previewが返す匿名件数、f
 1. GitHubにpush → vercel.com でImport
 2. 環境変数(`.env.local` と同じもの)をVercelのプロジェクト設定に登録
    - `SUPABASE_ANON_KEY` と `NEXT_PUBLIC_SITE_URL=https://www.hinomarche.com` も忘れずに設定
-3. `vercel.json` のCron設定により、毎日 03:00 JST台に `/api/cron/ingest`、
-   05:00 JST台に `/api/cron/ranking` が自動実行される
+3. `vercel.json` のCron設定により、毎日日本時間の3時台に `/api/cron/ingest`、
+   4時台に `/api/cron/offers`、5時台に `/api/cron/ranking` が自動実行される
    (VercelがCRON_SECRETを`Authorization`ヘッダーに付けて叩く)
 4. Settings > Domains で `hinomarche.com` を追加し、ドメイン側のネームサーバー/DNSを案内どおり設定
+
+価格・在庫確認用Cronは、前回取得から7日以上たった公開中の楽天商品を1日最大30件、商品コードで巡回します。
+季節に合う商品を先に最大6件選びます。商品情報が一致したときだけ価格と確認日時を更新し、在庫切れなら価格を取り下げます。
+該当なし、通信失敗、商品情報の変更時には取得日を進めません。商品説明などが変わった場合の再判定は通常収集で行います。
 
 ランキング用Cronは `commercial-v2` の候補順位を収集と独立して計算し、
 `ranking_snapshots` に `shadow` として保存します。shadow期間中はサイトの表示順を変更しません。

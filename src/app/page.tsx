@@ -1,3 +1,4 @@
+import { ALL_FEATURES, FEATURE_STORIES } from "@/lib/feature-stories";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getCategories, getPopularReviewedProducts, getTopProducts } from "@/lib/db";
@@ -6,7 +7,7 @@ import { CommercialTopicNav } from "@/components/CommercialTopicNav";
 import { JsonLd } from "@/components/JsonLd";
 import { FEATURES } from "@/lib/features";
 import { REGIONS } from "@/lib/regions";
-import { selectCategoryDiverseProducts } from "@/lib/product-selection";
+import { selectHomeProducts } from "@/lib/home-products";
 import { COMMERCIAL_TOPICS } from "@/lib/commercial-topics";
 import { siteOrigin } from "@/lib/site-url";
 
@@ -26,33 +27,30 @@ const HOME_FEATURES = HOME_FEATURE_SLUGS.flatMap((slug) => {
   return feature ? [feature] : [];
 });
 
+const title = "日本製・国産の商品を探す｜生産国や産地で比較 | ヒノマルシェ";
+const description =
+  "日本製・国産の商品を探すときに、製造地や原材料の産地、メーカーを比較できます。炊飯器の品番や緑茶の表示の読み方も紹介します。";
+
 export const metadata: Metadata = {
+  title,
+  description,
   alternates: { canonical: "/" },
   openGraph: {
-    title: "ヒノマルシェ | 日本製品 買って応援",
-    description:
-      "日本とのかかわりが深い商品を中心に集めたセレクトサイト。AIが商品ごとの「日本度」を判定根拠つきで表示します。",
+    title,
+    description,
     url: "/",
     type: "website",
   },
 };
 
 export default async function Home() {
+  const now = new Date();
   const [topCandidates, categories, popularCandidates] = await Promise.all([
-    getTopProducts(80),
+    getTopProducts(160, now),
     getCategories(),
-    getPopularReviewedProducts(24),
+    getPopularReviewedProducts(80, now),
   ]);
-  const products = selectCategoryDiverseProducts(topCandidates, {
-    limit: 12,
-    maxPerCategory: 2,
-  });
-  const featuredIds = new Set(products.map((product) => product.id));
-  const popularProducts = selectCategoryDiverseProducts(popularCandidates, {
-    limit: 4,
-    maxPerCategory: 2,
-    excludeIds: featuredIds,
-  });
+  const { products, popularProducts } = selectHomeProducts(topCandidates, popularCandidates, now);
   const origin = siteOrigin();
   const websiteStructuredData = {
     "@context": "https://schema.org",
@@ -97,7 +95,7 @@ export default async function Home() {
           </h1>
           <p className="rise rise-3 mt-6 max-w-xl leading-relaxed text-sumi-soft">
             ヒノマルシェは、日本とのかかわりが深い商品を中心に集めたセレクトサイトです。
-            AIが商品ごとの「日本度」を判定し、
+            商品ごとに生産国や産地の記載をもとにしたAI日本度（AI推定）と、
             <strong className="font-medium text-sumi">その根拠まで</strong>
             表示します。
           </p>
@@ -114,6 +112,11 @@ export default async function Home() {
             >
               目的から探す
             </Link>
+            {products.length === 0 && (
+              <Link id="featured" href="/recommended" className="scroll-mt-32 px-2 py-3 text-sm font-medium text-hinomaru hover:underline">
+                注目商品の一覧を見る →
+              </Link>
+            )}
           </nav>
         </div>
       </section>
@@ -152,6 +155,23 @@ export default async function Home() {
         </section>
       )}
 
+      <section className="border-b border-line bg-white/40">
+        <div className="mx-auto max-w-6xl px-5 py-10">
+          <h2 className="font-mincho text-2xl font-semibold md:text-3xl">生産国や産地の見分け方</h2>
+          <div className="mt-5 grid gap-x-8 md:grid-cols-2">
+            {FEATURE_STORIES.map((story) => (
+              <Link
+                key={story.slug}
+                href={`/feature/${story.slug}`}
+                className="flex items-center justify-between gap-3 border-t border-line py-4 leading-relaxed hover:text-hinomaru"
+              >
+                {story.shortTitle}<span aria-hidden className="text-hinomaru">→</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <CommercialTopicNav
         topics={COMMERCIAL_TOPICS}
         heading="目的・予算から探す"
@@ -159,34 +179,36 @@ export default async function Home() {
         showSecondary={false}
       />
 
-      <section id="featured" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-12 md:py-16">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium tracking-[0.35em] text-hinomaru">RECOMMENDED</p>
-            <h2 className="mt-2 font-mincho text-2xl font-semibold md:text-3xl">
-              日本度から選ぶ注目商品
-            </h2>
-          </div>
-          <Link href="/recommended" className="text-sm text-sumi-soft transition-colors hover:text-hinomaru">
-            すべて見る →
-          </Link>
-        </div>
-        <div
-          className="-mx-5 mt-7 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 lg:grid-cols-4"
-          role="list"
-          aria-label="日本度から選ぶ注目商品"
-        >
-          {products.map((product, index) => (
-            <div key={product.id} className="w-[72vw] shrink-0 snap-start md:w-auto" role="listitem">
-              <ProductCard
-                product={product}
-                index={popularProducts.length + index}
-                surface="home"
-              />
+      {products.length > 0 && (
+        <section id="featured" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-12 md:py-16">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium tracking-[0.35em] text-hinomaru">RECOMMENDED</p>
+              <h2 className="mt-2 font-mincho text-2xl font-semibold md:text-3xl">
+                生産国・産地で選ぶ注目商品
+              </h2>
             </div>
-          ))}
-        </div>
-      </section>
+            <Link href="/recommended" className="text-sm text-sumi-soft transition-colors hover:text-hinomaru">
+              すべて見る →
+            </Link>
+          </div>
+          <div
+            className="-mx-5 mt-7 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 lg:grid-cols-4"
+            role="list"
+            aria-label="生産国・産地で選ぶ注目商品"
+          >
+            {products.map((product, index) => (
+              <div key={product.id} className="w-[72vw] shrink-0 snap-start md:w-auto" role="listitem">
+                <ProductCard
+                  product={product}
+                  index={popularProducts.length + index}
+                  surface="home"
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section id="categories" className="scroll-mt-24 border-y border-line bg-washi-deep/50">
         <div className="mx-auto max-w-6xl px-5 py-12 md:py-14">
@@ -218,7 +240,7 @@ export default async function Home() {
               目的から探す
             </h2>
             <Link href="/feature" className="text-sm text-sumi-soft hover:text-hinomaru">
-              全{FEATURES.length}特集を見る →
+              全{ALL_FEATURES.length}特集を見る →
             </Link>
           </div>
           <div className="mt-7 grid border-t border-line md:grid-cols-3">

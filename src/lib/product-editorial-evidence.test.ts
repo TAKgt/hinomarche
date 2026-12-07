@@ -106,6 +106,7 @@ test("AI推定を人手確認済みの編集根拠へ変換しない", () => {
     }),
   );
   assert.deepEqual(converted, {
+    productInputHash: HASH,
     primarySourceUrl: null,
     sourceExcerpt: null,
     retrievedAt: null,
@@ -116,6 +117,7 @@ test("AI推定を人手確認済みの編集根拠へ変換しない", () => {
 
 test("公式一次情報と独自比較が揃った場合だけeditorial入力へ変換する", () => {
   assert.deepEqual(toProductEditorialEvidence(evidence()), {
+    productInputHash: HASH,
     primarySourceUrl: "https://manufacturer.example/products/item",
     sourceExcerpt: "製造地に関する必要最小限の原文",
     retrievedAt: "2026-08-09T01:00:00.000Z",

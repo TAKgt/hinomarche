@@ -1,9 +1,104 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { offerUpdate, refreshOffers, selectOfferTargets, type OfferTarget } from "./offer-refresh";
+import { judgmentInputHash } from "./product-freshness";
 import {
   buildRakutenAffiliateUrl,
+  parseRakutenOffer,
   rakutenItemToRawProduct,
 } from "./rakuten";
+
+const checked = new Date("2026-12-07T04:00:00+09:00");
+const target: OfferTarget = {
+  id: "tea",
+  title: "緑茶 100g",
+  source_item_id: "shop:tea",
+  description: "静岡県産",
+  maker: null,
+  brand: null,
+  judgment_input_hash: null,
+  updated_at: "2026-07-01T00:00:00Z",
+  fetched_at: null,
+};
+const response = {
+  itemCode: target.source_item_id,
+  itemName: target.title,
+  itemCaption: target.description,
+  itemPrice: 1080,
+  availability: 1,
+};
+
+test("商品コード、在庫、価格のいずれかが曖昧なら価格を更新しない", () => {
+  for (const invalid of [
+    { itemCode: "shop:other" }, { availability: undefined }, { availability: 2 },
+    { itemName: "" }, { itemPrice: 0 }, { itemPrice: "1000" }, { itemPrice: 1.25 },
+  ]) {
+    assert.equal(parseRakutenOffer(target.source_item_id, { ...response, ...invalid }), null);
+  }
+});
+
+test("商品内容が一致した場合だけ価格と在庫を更新し、売り切れなら価格と販促を取り下げる", () => {
+  const offer = parseRakutenOffer(target.source_item_id, response);
+  assert.ok(offer);
+  const fields = offerUpdate(target, offer, checked);
+  assert.ok(fields);
+  assert.equal(fields.price, 1080);
+  assert.equal(fields.price_updated_at, checked.toISOString());
+  assert.equal(fields.rakuten_stock_checked_at, checked.toISOString());
+  assert.equal(fields.rakuten_in_stock, true);
+  assert.equal("promotion_fetched_at" in fields, false);
+  assert.equal("judged_at" in fields, false);
+  const hash = judgmentInputHash({ ...target, source: "rakuten" });
+  const current = { ...target, judgment_input_hash: hash };
+  assert.deepEqual(offerUpdate(current, offer, checked), fields);
+  assert.equal(offerUpdate(current, { ...offer, title: "緑茶 200g" }, checked), null);
+  assert.equal(offerUpdate(target, { ...offer, description: "別の産地" }, checked), null);
+
+  const soldOut = parseRakutenOffer(target.source_item_id, { ...response, availability: "0" });
+  assert.ok(soldOut);
+  const sold = offerUpdate(target, soldOut, checked);
+  assert.ok(sold);
+  assert.equal(sold.rakuten_in_stock, false);
+  assert.equal(sold.price, null);
+  assert.equal(sold.price_updated_at, null);
+  assert.equal(sold.promotion_fetched_at, null);
+});
+
+test("7日以上未取得の商品を日替わりで最大30件選び、季節の商品に先頭枠を確保する", () => {
+  const items = Array.from({ length: 100 }, (_, i) => ({ ...target, id: String(i) }));
+  const recent = { ...target, id: "new", fetched_at: checked.toISOString() };
+  const seasonal = { ...target, id: "gift", title: "お歳暮", fetched_at: "2026-11-30T04:00:00+09:00" };
+  const candidates = [recent, ...items, seasonal];
+  const today = selectOfferTargets(candidates, checked);
+  const tomorrow = selectOfferTargets(candidates, new Date(checked.getTime() + 86_400_000));
+  assert.equal(today[0], seasonal.id);
+  assert.equal(new Set(today).size, 30);
+  assert.equal(today.includes(recent.id), false);
+  assert.notDeepEqual(today, tomorrow);
+  assert.deepEqual(selectOfferTargets([recent], checked), []);
+  assert.deepEqual(selectOfferTargets([], checked), []);
+});
+
+test("個別再取得での未検出・商品差し替え・通信失敗・競合を成功扱いしない", async () => {
+  const offer = parseRakutenOffer(target.source_item_id, response);
+  assert.ok(offer);
+  let writes = 0;
+  const save = async () => { writes++; return false; };
+  const deadline = Date.now() + 60_000;
+  const missing = await refreshOffers([target], async () => null, save, deadline);
+  const changed = await refreshOffers([target], async () => ({ ...offer, title: "別商品" }), save, deadline);
+  const failed = await refreshOffers([target], async () => { throw new Error("timeout"); }, save, deadline);
+  const skipped = await refreshOffers([target], async () => offer, save, Date.now());
+  assert.equal(missing.missing, 1);
+  assert.equal(changed.changed, 1);
+  assert.equal(failed.errors, 1);
+  assert.equal(skipped.attempted, 0);
+  assert.equal(writes, 0);
+  const conflict = await refreshOffers([target], async () => offer, save, deadline);
+  assert.equal(writes, 1);
+  assert.equal(conflict.conflict, 1);
+  assert.equal(conflict.updated, 0);
+});
 
 test("楽天市場URLを楽天アフィリエイト直リンクにする", () => {
   const url = buildRakutenAffiliateUrl(

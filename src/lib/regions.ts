@@ -62,7 +62,7 @@ export const REGIONS: RegionDefinition[] = [
       ],
       relatedLink: {
         href: "/feature/japanese-kitchen-knives",
-        label: "日本とのかかわりで選ぶ包丁特集を見る",
+        label: "包丁の産地とサイズを比べる",
       },
     },
   },

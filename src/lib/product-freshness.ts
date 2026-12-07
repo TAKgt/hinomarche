@@ -60,7 +60,9 @@ function normalizeText(value: string | null | undefined): string {
  * AIへ実際に渡す判定材料を正規化する。
  * 表示用・価格・リンク等は判定根拠ではないためハッシュへ含めない。
  */
-export function judgmentInput(raw: RawProduct) {
+type JudgmentSource = Pick<RawProduct, "source" | "title" | "description" | "maker" | "brand">;
+
+export function judgmentInput(raw: JudgmentSource) {
   return {
     version: JUDGMENT_INPUT_VERSION,
     source: raw.source,
@@ -71,7 +73,7 @@ export function judgmentInput(raw: RawProduct) {
   };
 }
 
-export function judgmentInputHash(raw: RawProduct): string {
+export function judgmentInputHash(raw: JudgmentSource): string {
   return createHash("sha256")
     .update(JSON.stringify(judgmentInput(raw)), "utf8")
     .digest("hex");

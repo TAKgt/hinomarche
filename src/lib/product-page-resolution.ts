@@ -5,7 +5,7 @@ import {
   buildProductMetadata,
 } from "./product-index-quality";
 import { buildProductMetaTitle } from "./product-metadata";
-import type { Product, ProductPageData } from "./types";
+import type { Product, ProductEditorialEvidence, ProductPageData } from "./types";
 
 /** 品質未達は200+noindexを維持し、存在しない商品だけを従来どおり404にする。 */
 export function requireProductPage<T extends Product | ProductPageData>(
@@ -77,10 +77,11 @@ export interface ProductPageResolution {
 export function resolveProductPage(
   product: ProductPageData,
   now = new Date(),
+  evidence?: ProductEditorialEvidence,
 ): ProductPageResolution {
   const candidate = currentProductFromPage(product);
   const quality = candidate
-    ? assessProductIndexQuality(candidate, now)
+    ? assessProductIndexQuality(candidate, now, evidence)
     : null;
   const unsafeJudgment =
     quality?.reasons.includes("ai_judgment_missing") ||
@@ -102,7 +103,7 @@ export function resolveProductPage(
     urlVisible: true,
     aiState,
     indexEligible:
-      currentProduct !== null && (quality?.technicalEligible ?? false),
+      currentProduct !== null && (quality?.indexable ?? false),
     // 再判定中は商品同一性を保証できないため、リンクはcurrentかつtechnical通過時だけ表示する。
     purchaseLinkEligible:
       currentProduct !== null && (quality?.technicalEligible ?? false),
@@ -113,10 +114,11 @@ export function resolveProductPage(
 export function buildProductPageMetadata(
   product: ProductPageData,
   now = new Date(),
+  evidence?: ProductEditorialEvidence,
 ): Metadata {
-  const resolution = resolveProductPage(product, now);
+  const resolution = resolveProductPage(product, now, evidence);
   if (resolution.currentProduct) {
-    return buildProductMetadata(resolution.currentProduct, now);
+    return buildProductMetadata(resolution.currentProduct, now, evidence);
   }
 
   const title = buildProductMetaTitle(product);

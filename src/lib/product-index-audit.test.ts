@@ -89,7 +89,7 @@ test("全商品監査でcurrent・pending・blocked・URL・sitemapを別集計�
   assert.equal(summary.currentHashMatched, 1);
   assert.equal(summary.publicUrl200, 3);
   assert.equal(summary.notFoundEquivalent, 0);
-  assert.equal(summary.sitemapEligible, 1);
+  assert.equal(summary.sitemapEligible, 0);
   assert.equal(summary.technicalEligible, 1);
   assert.equal(summary.editorialEligible, 0);
   assert.equal(summary.primarySourceUnconfirmed, 3);

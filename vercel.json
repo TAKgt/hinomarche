@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/ranking",
       "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/offers",
+      "schedule": "0 19 * * *"
     }
   ]
 }

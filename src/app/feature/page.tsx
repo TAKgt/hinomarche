@@ -1,18 +1,12 @@
-import { kitchenShopsFeature } from "@/lib/kitchen-shops-feature";
+import { ALL_FEATURES } from "@/lib/feature-stories";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
-import { potteryFeature } from "@/lib/pottery-feature";
-import { shoyuFeature } from "@/lib/shoyu-feature";
-import { towelFeature } from "@/lib/towel-feature";
-import { FEATURES } from "@/lib/features";
 import { siteOrigin } from "@/lib/site-url";
 
-const features = [...FEATURES, potteryFeature, shoyuFeature, towelFeature, kitchenShopsFeature];
-
-const title = "目的・商品から探す特集";
+const title = "日本製・国産の商品を探す｜産地の見分け方と選び方特集";
 const description =
-  "価格、用途、産地表示など、買いたい目的に合わせて商品を探せるヒノマルシェの特集一覧です。";
+  "炊飯器の生産国や茶葉の産地の見分け方から、予算に合わせたギフト選びまで。気になるテーマから解説と商品を探せます。";
 
 export const metadata: Metadata = {
   title,
@@ -37,8 +31,8 @@ export default function FeatureIndexPage() {
       "@context": "https://schema.org",
       "@type": "ItemList",
       name: title,
-      numberOfItems: features.length,
-      itemListElement: features.map((feature, index) => ({
+      numberOfItems: ALL_FEATURES.length,
+      itemListElement: ALL_FEATURES.map((feature, index) => ({
         "@type": "ListItem",
         position: index + 1,
         url: `${origin}/feature/${feature.slug}`,
@@ -65,7 +59,7 @@ export default function FeatureIndexPage() {
 
       <section className="mx-auto max-w-6xl px-5 py-12 md:py-16">
         <div className="grid border-l border-t border-line md:grid-cols-2">
-          {features.map((feature, index) => (
+          {ALL_FEATURES.map((feature, index) => (
             <Link
               key={feature.slug}
               href={`/feature/${feature.slug}`}

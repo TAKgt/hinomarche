@@ -9,7 +9,7 @@ import { displayProductTitle } from "@/lib/product-title";
 import { siteOrigin } from "@/lib/site-url";
 import { matchesShoppingFilters, parsePriceFilter } from "@/lib/product-filters";
 
-const title = "AI日本度と市場性で選ぶ注目商品";
+const title = "生産国・産地とメーカーで比べる注目商品";
 const description =
   "AI日本度50%以上の商品を、販売先の商品情報から算出した市場性と組み合わせ、ジャンルの偏りを抑えて紹介します。";
 

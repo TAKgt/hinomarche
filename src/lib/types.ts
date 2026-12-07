@@ -155,13 +155,20 @@ export interface ProductPageData {
   checks: JudgmentChecks | null;
 }
 
-/** 将来の一次情報台帳をtechnical index判定と分離して評価するための最小入力。 */
+/** 一次情報の人手確認と独自比較の判定に使う公開根拠。 */
 export interface ProductEditorialEvidence {
+  productInputHash: string;
   primarySourceUrl: string | null;
   sourceExcerpt: string | null;
   retrievedAt: string | null;
   humanVerifiedAt: string | null;
   hasIndependentComparison: boolean;
+}
+
+export interface PublicProductComparison extends ProductEditorialEvidence {
+  claimText: string;
+  sourceName: string;
+  updatedAt: string;
 }
 
 export function tierOf(score: number): Tier {

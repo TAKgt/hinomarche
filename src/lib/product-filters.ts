@@ -1,3 +1,4 @@
+import { hasFreshPrice } from "./product-price";
 import type { Product } from "./types";
 
 export const PRICE_FILTERS = [
@@ -35,7 +36,7 @@ export function matchesShoppingFilters(
   reviewFilter?: ReviewFilterKey,
 ): boolean {
   if (priceFilter) {
-    if (product.price == null || product.price <= 0) return false;
+    if (!hasFreshPrice(product)) return false;
     if (priceFilter === "under-3000" && product.price >= 3000) return false;
     if (priceFilter === "3000-9999" && (product.price < 3000 || product.price >= 10000)) return false;
     if (priceFilter === "10000-29999" && (product.price < 10000 || product.price >= 30000)) return false;

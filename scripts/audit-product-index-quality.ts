@@ -12,6 +12,7 @@ async function main() {
     {
       getProductEvidenceAuditRecords,
       getProductIndexAuditRecords,
+      getPublicProductComparisons,
       isDemoMode,
       productFreshnessMigrationAvailable,
       safeProductPageMigrationAvailable,
@@ -37,17 +38,26 @@ async function main() {
   const [
     products,
     evidenceRecords,
+    comparisons,
     migration019Applied,
     migration020Applied,
   ] = await Promise.all([
     getProductIndexAuditRecords(),
     getProductEvidenceAuditRecords(),
+    getPublicProductComparisons(),
     productFreshnessMigrationAvailable(),
     safeProductPageMigrationAvailable(),
   ]);
-  const editorialEvidenceByProductId = evidenceRecords
-    ? publicEditorialEvidenceByProduct(evidenceRecords)
-    : new Map();
+  // 比較が公開されていない商品も、確認済みの一次情報まで監査に含める。
+  const editorialEvidenceByProductId = new Map(
+    publicEditorialEvidenceByProduct(evidenceRecords ?? []),
+  );
+  for (const [id, evidence] of editorialEvidenceByProductId) {
+    if (evidence.hasIndependentComparison && !comparisons.has(id)) {
+      editorialEvidenceByProductId.set(id, { ...evidence, hasIndependentComparison: false });
+    }
+  }
+  for (const [id, comparison] of comparisons) editorialEvidenceByProductId.set(id, comparison);
   const summary = summarizeProductPopulation(products, evaluatedAt, {
     includeLowTier: process.env.SHOW_LOW_TIER !== "false",
     safePendingUrlsEnabled: migration020Applied,
@@ -70,7 +80,7 @@ async function main() {
       {
         scope: "all-products-read-only",
         evaluatedAt: evaluatedAt.toISOString(),
-        indexGateUsedByMetadataAndSitemap: "technicalEligible",
+        indexGateUsedByMetadataAndSitemap: "technicalEligible && editorialEligible",
         editorialEvidenceStorage:
           evidenceRecords === null ? "not-detected" : "detected",
         productEvidence:

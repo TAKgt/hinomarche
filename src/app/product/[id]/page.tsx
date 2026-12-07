@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import {
   getCategories,
   getProductPage,
+  getPublicProductComparisons,
   getRelatedProducts,
 } from "@/lib/db";
-import { formatDate, formatPrice, SOURCE_LABEL } from "@/lib/format";
+import { ProductPrice } from "@/components/ProductPrice";
+import { formatDate, SOURCE_LABEL } from "@/lib/format";
 import { ScoreRing } from "@/components/ScoreRing";
 import { CheckMarks } from "@/components/CheckMarks";
 import { ProductViewTracker } from "@/components/ProductViewTracker";
@@ -17,7 +19,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { OfficialPriceComparisonSection } from "@/components/OfficialPriceComparison";
 import { productStructuredData } from "@/lib/structured-data";
 import { TIER_LABEL, type ProductPageData } from "@/lib/types";
-import { displayProductTitle } from "@/lib/product-title";
+import { displayProductTitle, isHometownTax } from "@/lib/product-title";
 import { buildProductMerchantDescriptionExcerpt } from "@/lib/product-metadata";
 import { getFeaturesForProduct } from "@/lib/features";
 import { getRegionsForProduct } from "@/lib/regions";
@@ -45,13 +47,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const product = await getProductPage(id);
   if (!product) return {};
-  return buildProductPageMetadata(product);
+  const comparison = (await getPublicProductComparisons(id)).get(id);
+  return buildProductPageMetadata(product, new Date(), comparison);
 }
 
 export default async function ProductPage({ params }: Props) {
   const { id } = await params;
   const pageProduct = requireProductPage(await getProductPage(id));
-  const resolution = resolveProductPage(pageProduct);
+  const comparison = (await getPublicProductComparisons(id)).get(id);
+  const resolution = resolveProductPage(pageProduct, new Date(), comparison);
   if (!resolution.currentProduct) {
     const categories = await getCategories();
     const categoryName =
@@ -79,6 +83,7 @@ export default async function ProductPage({ params }: Props) {
     buildProductMerchantDescriptionExcerpt(product.description);
   const matchingFeatures = getFeaturesForProduct(product);
   const matchingRegions = getRegionsForProduct(product);
+
   const officialPriceComparison = getOfficialPriceComparison(
     product.id,
     product.judgmentInputHash,
@@ -119,7 +124,7 @@ export default async function ProductPage({ params }: Props) {
           {categoryName}
         </Link>
         <span className="mx-2">/</span>
-        <span className="text-sumi">{displayTitle.slice(0, 24)}…</span>
+        <span className="text-sumi">{displayProductTitle(product.title, 24)}</span>
       </nav>
 
       <div className="grid gap-8 md:grid-cols-2 md:gap-x-10 md:gap-y-0">
@@ -198,14 +203,7 @@ export default async function ProductPage({ params }: Props) {
             </p>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-mincho text-3xl font-semibold">
-              {formatPrice(product.price)}
-            </span>
-            <span className="text-xs text-sumi-soft">
-              {formatDate(product.priceUpdatedAt)}
-            </span>
-          </div>
+          <ProductPrice product={product} className="mt-6 font-mincho text-3xl font-semibold" />
           {hasReview && (
             <p
               className="mt-2 text-sm text-sumi-soft"
@@ -230,7 +228,7 @@ export default async function ProductPage({ params }: Props) {
                     : "bg-sumi hover:bg-black shadow-[0_4px_16px_rgba(34,31,26,0.3)]"
                 }`}
               >
-                {buttonLabel.replace("で見る", "で価格・在庫を見る")}
+                {buttonLabel.replace("で見る", isHometownTax(product.title) ? "で寄付条件を見る" : "で価格・在庫を見る")}
               </a>
               <p className="mt-2 text-center text-[11px] text-sumi-soft">
                 外部の販売ページに移動します(アフィリエイトリンク)
@@ -264,6 +262,23 @@ export default async function ProductPage({ params }: Props) {
 
       {officialPriceComparison && (
         <OfficialPriceComparisonSection comparison={officialPriceComparison} />
+      )}
+
+      {resolution.indexEligible && comparison?.primarySourceUrl && (
+        <section className="mt-10 max-w-3xl border-t border-line pt-6">
+          <h2 className="font-mincho text-xl font-semibold">公式資料で確認した違い</h2>
+          <p className="mt-4 leading-relaxed">{comparison.claimText}</p>
+          <blockquote className="mt-4 border-l-2 border-line pl-4 text-sm leading-relaxed">
+            {comparison.sourceExcerpt}
+          </blockquote>
+          <p className="mt-3 text-xs leading-relaxed text-sumi-soft">
+            <a href={comparison.primarySourceUrl} className="underline" rel="noreferrer">
+              {comparison.sourceName}
+            </a>
+            <span className="ml-2">資料取得　{formatDate(comparison.retrievedAt)}</span>
+            <span className="ml-2">人手で確認　{formatDate(comparison.humanVerifiedAt)}</span>
+          </p>
+        </section>
       )}
 
       {(matchingFeatures.length > 0 || matchingRegions.length > 0) && (
@@ -376,7 +391,7 @@ function ReviewingProductPage({
           {categoryName}
         </Link>
         <span className="mx-2">/</span>
-        <span className="text-sumi">{displayTitle.slice(0, 24)}…</span>
+        <span className="text-sumi">{displayProductTitle(product.title, 24)}</span>
       </nav>
 
       <div className="grid gap-8 md:grid-cols-2 md:gap-10">

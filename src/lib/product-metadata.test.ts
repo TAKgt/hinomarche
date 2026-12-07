@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { displayProductTitle, isHometownTax } from "./product-title";
 import {
   buildProductMerchantDescriptionExcerpt,
   buildProductMetaDescription,
@@ -49,6 +50,23 @@ function product(overrides: Partial<Product> = {}): Product {
     ...overrides,
   };
 }
+
+test("配送・ランキングの文言を取り除き、容量や型番と寄付の区別を残す", () => {
+  const water = "【365日最短翌日お届け】BIYOUDO 水 シリカ水 500ml×42本 350ml×48本 送料無料";
+  assert.equal(displayProductTitle(water), "BIYOUDO シリカ水 500ml×42本 350ml×48本");
+  const title = "〖ふるさと納税〗総合1位！ジャンル1位！【丑の日までにお届け】【発送時期が選べる】九州産うなぎ蒲焼4尾";
+  assert.equal(displayProductTitle(title), "九州産うなぎ蒲焼4尾");
+  assert.equal(isHometownTax(title), true);
+  assert.equal(buildProductMetaTitle({ title }), "九州産うなぎ蒲焼4尾（ふるさと納税）");
+  assert.equal(displayProductTitle("《ランクイン多数！》高評価★4.78 【日本製】炊飯器 JPF-G型 3合"), "【日本製】炊飯器 JPF-G型 3合");
+  assert.equal(displayProductTitle("お中元 夏ギフト そうめん 22束"), "そうめん 22束");
+});
+
+test("商品名がすべて販促語でも空欄にせず、省略時は絵文字の途中で切らない", () => {
+  assert.equal(displayProductTitle("【送料無料】"), "【送料無料】");
+  assert.equal(displayProductTitle("緑茶🍵詰め合わせ", 4), "緑茶…");
+  assert.ok(buildRenderedProductMetaTitle({ title: "【ふるさと納税】" + "詰め合わせ".repeat(18) }).length <= 60);
+});
 
 test("商品meta descriptionは画面上の事実だけを150文字以内にまとめる", () => {
   const description = buildProductMetaDescription(

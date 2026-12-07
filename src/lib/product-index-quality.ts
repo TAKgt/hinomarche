@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { isSafeEditorialSourceUrl } from "./product-editorial-evidence";
+import { hasFreshPrice, PRICE_MAX_AGE_DAYS } from "./product-price";
 import { detectJudgmentConsistencyIssues } from "./product-freshness";
 import {
   buildProductMetaDescription,
@@ -13,7 +15,7 @@ import type {
   RawProduct,
 } from "./types";
 
-export const PRODUCT_FINAL_CONFIRMATION_MAX_AGE_DAYS = 30;
+export const PRODUCT_FINAL_CONFIRMATION_MAX_AGE_DAYS = PRICE_MAX_AGE_DAYS;
 export const PRODUCT_AI_JUDGMENT_MAX_AGE_DAYS = 180;
 
 export type ProductIndexExclusionReason =
@@ -43,11 +45,11 @@ export type ProductInformationConsistencyReason =
   | "stored_consistency_issue";
 
 export interface ProductIndexAssessment {
-  /** metadataとsitemapが当面使用する安全性ゲート */
+  /** 商品の鮮度・整合性・販売先の判定。購入導線にも使用する。 */
   technicalEligible: boolean;
-  /** 一次情報台帳・人手確認・独自比較を含む、将来の編集品質ゲート */
+  /** 一次情報・人手確認・独自比較の判定 */
   editorialEligible: boolean;
-  /** 後方互換。technicalEligibleと同値 */
+  /** metadataとsitemapは両方の基準を満たした場合だけ登録対象にする。 */
   indexable: boolean;
   reasons: ProductIndexExclusionReason[];
   editorialReasons: ProductEditorialExclusionReason[];
@@ -89,32 +91,26 @@ export function isExpectedMerchantUrl(
   }
 }
 
-function isSafePrimarySourceUrl(value: string | null | undefined): boolean {
-  if (!value) return false;
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export function assessProductEditorialQuality(
   evidence: ProductEditorialEvidence | null | undefined,
+  now = new Date(),
 ): {
   eligible: boolean;
   reasons: ProductEditorialExclusionReason[];
 } {
   const reasons = new Set<ProductEditorialExclusionReason>();
-  if (!isSafePrimarySourceUrl(evidence?.primarySourceUrl)) {
+  if (!isSafeEditorialSourceUrl(evidence?.primarySourceUrl ?? null)) {
     reasons.add("primary_source_url_missing");
   }
   if (!evidence?.sourceExcerpt?.trim()) {
     reasons.add("source_excerpt_missing");
   }
-  if (!parsedDate(evidence?.retrievedAt)) {
+  const retrieved = parsedDate(evidence?.retrievedAt);
+  const checked = parsedDate(evidence?.humanVerifiedAt);
+  if (!retrieved || retrieved > now) {
     reasons.add("source_retrieved_at_missing");
   }
-  if (!parsedDate(evidence?.humanVerifiedAt)) {
+  if (!checked || checked > now || (retrieved && checked < retrieved)) {
     reasons.add("human_verification_missing");
   }
   if (!evidence?.hasIndependentComparison) {
@@ -244,20 +240,23 @@ export function assessProductIndexQuality(
 
   if (
     product.isPublished === false ||
-    product.price == null ||
-    !Number.isFinite(product.price) ||
-    product.price <= 0 ||
+    !hasFreshPrice(product, now) ||
     !isExpectedMerchantUrl(product)
   ) {
     reasons.add("not_for_sale");
   }
 
-  const editorial = assessProductEditorialQuality(editorialEvidence);
+  const editorial = assessProductEditorialQuality(
+    product.judgmentInputHash && product.judgmentInputHash === editorialEvidence?.productInputHash
+      ? editorialEvidence
+      : null,
+    now,
+  );
   const technicalEligible = reasons.size === 0;
   return {
     technicalEligible,
     editorialEligible: editorial.eligible,
-    indexable: technicalEligible,
+    indexable: technicalEligible && editorial.eligible,
     reasons: [...reasons],
     editorialReasons: editorial.reasons,
     lastConfirmedAt: lastConfirmed?.toISOString() ?? null,
@@ -268,17 +267,18 @@ export function assessProductIndexQuality(
 export function buildProductMetadata(
   product: Product,
   now = new Date(),
+  evidence?: ProductEditorialEvidence,
 ): Metadata {
   const displayTitle = displayProductTitle(product.title);
   const metaTitle = buildProductMetaTitle(product);
   const description = buildProductMetaDescription(product);
-  const quality = assessProductIndexQuality(product, now);
+  const quality = assessProductIndexQuality(product, now, evidence);
   const canonical = `/product/${product.id}`;
   return {
     title: metaTitle,
     description,
     alternates: { canonical },
-    robots: quality.technicalEligible
+    robots: quality.indexable
       ? undefined
       : { index: false, follow: true },
     openGraph: {
@@ -299,7 +299,6 @@ export interface ProductIndexAuditSummary {
   technicalExcluded: number;
   editorialEligible: number;
   primarySourceUnconfirmed: number;
-  /** 後方互換 */
   indexable: number;
   excluded: number;
   reasonCounts: Record<ProductIndexExclusionReason, number>;
@@ -355,6 +354,7 @@ export function summarizeProductIndexQuality(
   ) as Record<ProductEditorialExclusionReason, number>;
   let technicalEligible = 0;
   let editorialEligible = 0;
+  let indexable = 0;
 
   for (const product of products) {
     for (const issue of productInformationConsistencyIssues(product)) {
@@ -371,6 +371,7 @@ export function summarizeProductIndexQuality(
       for (const reason of quality.reasons) reasonCounts[reason]++;
     }
     if (quality.editorialEligible) editorialEligible++;
+    if (quality.indexable) indexable++;
     for (const reason of quality.editorialReasons) {
       editorialReasonCounts[reason]++;
     }
@@ -383,8 +384,8 @@ export function summarizeProductIndexQuality(
     editorialEligible,
     primarySourceUnconfirmed:
       editorialReasonCounts.primary_source_url_missing,
-    indexable: technicalEligible,
-    excluded: products.length - technicalEligible,
+    indexable,
+    excluded: products.length - indexable,
     reasonCounts,
     editorialReasonCounts,
     consistencyIssueCounts,

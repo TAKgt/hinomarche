@@ -48,11 +48,12 @@ function page(overrides: Partial<ProductPageData> = {}): ProductPageData {
   };
 }
 
-test("current商品は200表示・technical index・CTA対象になる", () => {
+test("技術基準のみ通過した商品は200と購入導線を維持してnoindexにする", () => {
   const resolution = resolveProductPage(page(), now);
   assert.equal(resolution.urlVisible, true);
   assert.equal(resolution.aiState, "current");
-  assert.equal(resolution.indexEligible, true);
+  assert.equal(resolution.indexEligible, false);
+  assert.deepEqual(buildProductPageMetadata(page(), now).robots, { index: false, follow: true });
   assert.equal(resolution.purchaseLinkEligible, true);
   assert.ok(resolution.currentProduct);
 });

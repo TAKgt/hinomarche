@@ -1,3 +1,4 @@
+import { ORIGIN_GUIDES } from "@/lib/origin-guides";
 import Link from "next/link";
 import { potteryFeature } from "@/lib/pottery-feature";
 import { shoyuFeature } from "@/lib/shoyu-feature";
@@ -179,6 +180,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           </p>
           <nav className="collection-jump-links" aria-label="ページ内の案内">
             <a href="#category-products">商品を絞り込む</a>
+            {ORIGIN_GUIDES.filter((guide) => guide.categorySlug === slug).map((guide) => (
+              <Link key={guide.slug} href={`/feature/${guide.slug}`}>{guide.shortTitle}</Link>
+            ))}
             {slug === "towel" && (
               <Link href={`/feature/${towelFeature.slug}`}>
                 {towelFeature.shortTitle}する

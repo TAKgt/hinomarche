@@ -5,6 +5,7 @@ import type {
   Judgment,
   Product,
   ProductPageData,
+  PublicProductComparison,
   RawProduct,
   Tier,
 } from "./types";
@@ -27,6 +28,8 @@ import {
   refreshedProductFields,
 } from "./product-freshness";
 import type { ProductEvidenceInput } from "./product-editorial-evidence";
+import { earliestPriceDate, hasFreshPrice } from "./product-price";
+import { selectOfferTargets, type OfferTarget, type offerUpdate } from "./offer-refresh";
 import { CATEGORY_PAGE_SIZE } from "./category-pagination";
 import { readAllPages } from "./read-all-pages";
 import { hasActivePromotion } from "./product-promotions";
@@ -255,6 +258,7 @@ function compareProductIds(a: Product, b: Product): number {
 export type PublishedProductOptions = {
   categorySlug?: string;
   sort?: SortKey;
+  freshAt?: Date;
   tier?: Tier;
   priceFilter?: PriceFilterKey;
   reviewFilter?: ReviewFilterKey;
@@ -286,8 +290,13 @@ async function queryPublishedProducts(
     includeTotal = false,
   } = opts;
 
+  const freshAt = opts.freshAt ?? (
+    priceFilter || sort === "price_asc" || sort === "price_desc" ? new Date() : undefined
+  );
+
   if (isDemoMode()) {
     let items = demoProducts as unknown as Product[];
+    if (freshAt) items = items.filter((p) => hasFreshPrice(p, freshAt));
     if (categorySlug) items = items.filter((p) => p.categorySlug === categorySlug);
     if (tier) items = items.filter((p) => p.tier === tier);
     if (!showLowTier()) items = items.filter((p) => p.tier !== "low");
@@ -337,6 +346,11 @@ async function queryPublishedProducts(
   )
     .eq("is_published", true)
     .range(offset, offset + limit - 1);
+  if (freshAt) {
+    query = query.gt("price", 0)
+      .gte("price_updated_at", earliestPriceDate(freshAt).toISOString())
+      .lte("price_updated_at", freshAt.toISOString());
+  }
   if (categorySlug) query = query.eq("category_slug", categorySlug);
   if (tier) query = query.eq("tier", tier);
   if (!showLowTier()) query = query.neq("tier", "low");
@@ -407,13 +421,14 @@ export async function getPublishedProductPage(
   };
 }
 
-export async function getTopProducts(limit = 12): Promise<Product[]> {
-  const high = await getPublishedProducts({ sort: "featured", tier: "high", limit });
+export async function getTopProducts(limit = 12, freshAt?: Date): Promise<Product[]> {
+  const high = await getPublishedProducts({ sort: "featured", tier: "high", limit, freshAt });
   if (high.length >= limit) return high;
 
   const mid = await getPublishedProducts({
     sort: "featured",
     tier: "mid",
+    freshAt,
     limit: limit - high.length,
   });
   return [...high, ...mid];
@@ -427,10 +442,11 @@ export async function getRecommendedProducts(limit = 120): Promise<Product[]> {
   return candidates.filter((product) => product.tier !== "low").slice(0, limit);
 }
 
-export async function getPopularReviewedProducts(limit = 24): Promise<Product[]> {
+export async function getPopularReviewedProducts(limit = 24, freshAt?: Date): Promise<Product[]> {
   const candidates = await getPublishedProducts({
     sort: "reviews",
     reviewFilter: "popular-100",
+    freshAt,
     limit: Math.max(limit * 2, 40),
   });
   return candidates.filter((product) => product.tier !== "low").slice(0, limit);
@@ -557,6 +573,11 @@ export async function searchPublishedProducts(
       .order("score", { ascending: false })
       .limit(candidateLimit);
     if (!showLowTier()) query = query.neq("tier", "low");
+    if (priceFilter) {
+      const now = new Date();
+      query = query.gte("price_updated_at", earliestPriceDate(now).toISOString())
+        .lte("price_updated_at", now.toISOString());
+    }
     if (priceFilter === "under-3000") query = query.gt("price", 0).lt("price", 3000);
     else if (priceFilter === "3000-9999") query = query.gte("price", 3000).lt("price", 10000);
     else if (priceFilter === "10000-29999") query = query.gte("price", 10000).lt("price", 30000);
@@ -611,10 +632,45 @@ export async function getSitemapProducts(): Promise<Product[]> {
   return rows;
 }
 
+/** 023の公開ビューだけを匿名権限で読む。未適用なら登録対象は0件。 */
+export const getPublicProductComparisons = cache(async (productId?: string) => {
+  const comparisons = new Map<string, PublicProductComparison>();
+  if (isDemoMode() || (productId !== undefined && !UUID_PATTERN.test(productId))) {
+    return comparisons;
+  }
+  const rows = await readAllPages(async (from, to) => {
+    let query = publicSupabase()
+      .from("public_product_comparisons")
+      .select("product_id,product_input_hash,claim_text,source_name,source_url,source_excerpt,retrieved_at,human_checked_at,has_independent_comparison,updated_at")
+      .order("product_id");
+    if (productId) query = query.eq("product_id", productId);
+    const { data, error } = await query.range(from, to);
+    if (error?.code === "42P01" || error?.code === "PGRST205") return [];
+    if (error) throw error;
+    return data;
+  });
+  for (const row of rows) {
+    if (!row.claim_text?.trim() || !row.source_name?.trim()) continue;
+    comparisons.set(row.product_id, {
+      productInputHash: row.product_input_hash,
+      primarySourceUrl: row.source_url,
+      sourceExcerpt: row.source_excerpt,
+      retrievedAt: row.retrieved_at,
+      humanVerifiedAt: row.human_checked_at,
+      hasIndependentComparison: row.has_independent_comparison === true,
+      claimText: row.claim_text,
+      sourceName: row.source_name,
+      updatedAt: row.updated_at,
+    });
+  }
+  return comparisons;
+});
+
 export async function getFeatureProducts(opts: {
   categorySlugs: string[];
   minScore: number;
   maxPrice?: number;
+  freshAt?: Date;
   titleTermGroups?: string[][];
   excludeTitleTerms?: string[];
   limit?: number;
@@ -639,7 +695,9 @@ export async function getFeatureProducts(opts: {
     titleTermGroups,
     excludeTitleTerms,
   };
-  const matches = (product: Product) => matchesFeatureProduct(definition, product);
+  const freshAt = opts.freshAt ?? (maxPrice != null ? new Date() : undefined);
+  const matches = (product: Product) =>
+    (!freshAt || hasFreshPrice(product, freshAt)) && matchesFeatureProduct(definition, product);
 
   if (isDemoMode()) {
     return (demoProducts as unknown as Product[])
@@ -658,6 +716,11 @@ export async function getFeatureProducts(opts: {
     .order("demand_score", { ascending: false })
     .limit(250);
   if (maxPrice != null) query = query.lte("price", maxPrice);
+  if (freshAt) {
+    query = query.gt("price", 0)
+      .gte("price_updated_at", earliestPriceDate(freshAt).toISOString())
+      .lte("price_updated_at", freshAt.toISOString());
+  }
   const { data, error } = await query;
   if (error) throw error;
   return data.map(rowToProduct).filter(matches).slice(0, limit);
@@ -1150,6 +1213,51 @@ export async function upsertProduct(raw: RawProduct): Promise<string | null> {
     .single();
   if (error) throw error;
   return data.id;
+}
+
+/** 商品コード再照会用。公開済みの楽天商品だけを対象に、本文は最大30件だけ読む。 */
+export async function getOfferTargets(now: Date): Promise<OfferTarget[]> {
+  if (isDemoMode()) throw new Error("在庫確認にはデータベースが必要です");
+  const db = adminSupabase();
+  const candidates = await readAllPages(async (from, to) => {
+    const { data, error } = await db.from("products")
+      .select("id,title,fetched_at")
+      .eq("source", "rakuten")
+      .eq("is_published", true)
+      .eq("judgment_status", "current")
+      .order("id")
+      .range(from, to);
+    if (error) throw error;
+    return data;
+  });
+  const ids = selectOfferTargets(candidates, now);
+  if (!ids.length) return [];
+  const { data, error } = await db.from("products")
+    .select("id,source_item_id,title,description,maker,brand,judgment_input_hash,fetched_at,updated_at,rakuten_stock_checked_at")
+    .eq("source", "rakuten")
+    .eq("is_published", true)
+    .eq("judgment_status", "current")
+    .in("id", ids);
+  if (error) throw error;
+  return data.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
+
+export async function saveOfferUpdate(
+  target: OfferTarget,
+  update: NonNullable<ReturnType<typeof offerUpdate>>,
+): Promise<boolean> {
+  const { data, error } = await adminSupabase().from("products")
+    .update(update)
+    .eq("id", target.id)
+    .eq("source", "rakuten")
+    .eq("source_item_id", target.source_item_id)
+    .eq("updated_at", target.updated_at)
+    .eq("is_published", true)
+    .eq("judgment_status", "current")
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
 }
 
 /** 収集計画用: カテゴリごとの公開数と判定待ち数をまとめて取得する。 */

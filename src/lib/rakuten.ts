@@ -126,55 +126,101 @@ export function rakutenItemToRawProduct(
   };
 }
 
+async function requestRakutenItems(query: Record<string, string>) {
+  const applicationId = process.env.RAKUTEN_APP_ID;
+  const accessKey = process.env.RAKUTEN_ACCESS_KEY;
+  if (!applicationId || !accessKey) {
+    throw new Error("楽天APIの認証情報が未設定です");
+  }
+  const params = new URLSearchParams({
+    applicationId,
+    accessKey,
+    format: "json",
+    formatVersion: "2",
+    ...query,
+  });
+  // 楽天APIの「許可されたWebサイト」制限に対応: 登録ドメインをRefererとして名乗る。
+  // Node.jsのfetchではRefererヘッダー直指定は無視されるため referrer オプションを使う
+  const res = await fetch(`${ENDPOINT}?${params}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+    referrer: "https://hinomarche.com/",
+    headers: { Origin: "https://hinomarche.com" },
+  });
+  if (!res.ok) {
+    throw new Error(`楽天API エラー: ${res.status}`);
+  }
+  const json = await res.json();
+
+  // formatVersion=2なら商品オブジェクトの配列、非対応時は {Item: {...}} でラップされる
+  const entries = json.Items ?? json.items;
+  if (!Array.isArray(entries)) throw new Error("楽天APIの商品一覧が不正です");
+  return entries.map(
+    (it: any) => it.Item ?? it.item ?? it,
+  );
+}
+
 export async function searchRakuten(
   keyword: string,
   categorySlug: string,
   hits = 30,
 ): Promise<RawProduct[]> {
-  const appId = process.env.RAKUTEN_APP_ID;
-  const accessKey = process.env.RAKUTEN_ACCESS_KEY;
   const affiliateId = process.env.RAKUTEN_AFFILIATE_ID;
-  if (
-    !appId ||
-    !accessKey ||
-    !affiliateId ||
-    !validRakutenAffiliateId(affiliateId)
-  ) {
-    throw new Error(
-      "RAKUTEN_APP_ID、RAKUTEN_ACCESS_KEY、RAKUTEN_AFFILIATE_IDが必要です",
-    );
+  if (!affiliateId || !validRakutenAffiliateId(affiliateId)) {
+    throw new Error("RAKUTEN_AFFILIATE_IDが未設定または不正です");
   }
-
-  const params = new URLSearchParams({
-    applicationId: appId,
-    accessKey,
+  const items = await requestRakutenItems({
     affiliateId,
     keyword,
+    availability: "1",
     hits: String(Math.min(hits, 30)),
     sort: "standard",
-    format: "json",
-    formatVersion: "2",
     elements:
       "itemCode,itemName,itemCaption,itemUrl,affiliateUrl,itemPrice,mediumImageUrls,shopName,reviewCount,reviewAverage,affiliateRate,postageFlag,startTime,endTime,pointRate,pointRateStartTime,pointRateEndTime",
   });
 
-  // 楽天APIの「許可されたWebサイト」制限に対応: 登録ドメインをRefererとして名乗る。
-  // Node.jsのfetchではRefererヘッダー直指定は無視されるため referrer オプションを使う
-  const res = await fetch(`${ENDPOINT}?${params}`, {
-    referrer: "https://hinomarche.com/",
-    headers: { Origin: "https://hinomarche.com" },
-  });
-  if (!res.ok) {
-    throw new Error(`楽天API エラー: ${res.status} ${await res.text()}`);
-  }
-  const json = await res.json();
-
-  // formatVersion=2なら商品オブジェクトの配列、非対応時は {Item: {...}} でラップされる
-  const items = (json.Items ?? json.items ?? []).map(
-    (it: any) => it.Item ?? it.item ?? it,
-  );
-
   return items.map((item: any, index: number): RawProduct =>
     rakutenItemToRawProduct(item, categorySlug, index + 1),
   );
+}
+
+export type RakutenOffer = {
+  title: string;
+  description: string | null;
+  price: number | null;
+  inStock: boolean;
+};
+
+/** 商品コードが一致し、かつ明示された在庫フラグだけを採用する。該当なしは在庫不明。 */
+export function parseRakutenOffer(
+  itemCode: string,
+  item: Record<string, unknown>,
+): RakutenOffer | null {
+  if (item.itemCode !== itemCode || typeof item.itemName !== "string" || !item.itemName.trim()) {
+    return null;
+  }
+  if (item.itemCaption != null && typeof item.itemCaption !== "string") return null;
+  const inStock = item.availability === 1 || item.availability === "1";
+  if (!inStock && item.availability !== 0 && item.availability !== "0") return null;
+  const price = item.itemPrice;
+  if (inStock && (typeof price !== "number" || !Number.isSafeInteger(price) || price <= 0)) {
+    return null;
+  }
+  return {
+    title: item.itemName,
+    description: item.itemCaption || null,
+    price: inStock ? Number(price) : null,
+    inStock,
+  };
+}
+
+export async function fetchRakutenOffer(itemCode: string): Promise<RakutenOffer | null> {
+  const items = await requestRakutenItems({
+    itemCode,
+    availability: "0",
+    hits: "1",
+    elements: "itemCode,itemName,itemCaption,itemPrice,availability",
+  });
+  if (items.length !== 1 || !items[0]) return null;
+  return parseRakutenOffer(itemCode, items[0]);
 }

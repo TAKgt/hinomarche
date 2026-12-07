@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { japanMonth, seasonalPriority, selectHomeProducts } from "./home-products";
+import { hasFreshPrice } from "./product-price";
+import { formatDate } from "./format";
 import {
   activePromotions,
   hasFreshPromotionData,
@@ -47,6 +50,57 @@ function product(overrides: Partial<Product> = {}): Product {
     ...overrides,
   };
 }
+
+test("価格の表示は取得後30日まで。未来・日時不明・無効な金額を除く", () => {
+  const boundary = new Date(now.getTime() - 30 * 86_400_000);
+  assert.ok(hasFreshPrice(product({ priceUpdatedAt: boundary.toISOString() }), now));
+  for (const priceUpdatedAt of [
+    new Date(boundary.getTime() - 1).toISOString(),
+    new Date(now.getTime() + 1).toISOString(),
+    null,
+    "invalid",
+  ]) {
+    assert.equal(hasFreshPrice(product({ priceUpdatedAt }), now), false);
+  }
+  for (const price of [0, -100, null, Number.NaN]) {
+    assert.equal(hasFreshPrice(product({ price }), now), false);
+  }
+  assert.equal(formatDate("2026-11-30T15:00:00Z"), "2026/12/01時点");
+});
+
+test("日本時間の月替わりで贈答品の掲載を切り替え、通年の食品は残す", () => {
+  assert.equal(japanMonth(new Date("2026-08-31T14:59:59Z")), 8);
+  assert.equal(japanMonth(new Date("2026-08-31T15:00:00Z")), 9);
+  assert.equal(seasonalPriority("お中元 夏ギフト そうめん", 7), 2);
+  assert.equal(seasonalPriority("お中元 夏ギフト そうめん", 12), -1);
+  assert.equal(seasonalPriority("お歳暮 お中元 詰め合わせ", 12), -1);
+  assert.equal(seasonalPriority("【丑の日までにお届け】うなぎ", 12), -1);
+  assert.equal(seasonalPriority("うなぎ 蒲焼", 12), 0);
+  assert.equal(seasonalPriority("お歳暮", 7), -1);
+  assert.equal(seasonalPriority("母の日ギフト", 5), 2);
+  assert.equal(seasonalPriority("新米", 10), 1);
+});
+
+test("トップ両欄で季節に合う順に並べ、重複、古い価格、在庫切れ、カテゴリの偏りを避ける", () => {
+  const winter = new Date("2026-12-07T00:00:00Z");
+  const item = (id: string, title: string, overrides: Partial<Product> = {}) =>
+    product({ id, title, priceUpdatedAt: winter.toISOString(), ...overrides });
+  const old = product({ id: "old", title: "お歳暮" });
+  const summer = item("summer", "お中元");
+  const popular = item("popular", "年末年始ギフト");
+  const unavailable = item("sold", "冬ギフト", { price: null });
+  const selection = selectHomeProducts(
+    [
+      old, unavailable, summer, popular, item("all", "保存容器"),
+      item("pot", "土鍋"), item("gift", "お歳暮"), item("low", "加湿器", { score: 40 }),
+    ],
+    [old, unavailable, summer, item("year", "湯のみ"), popular],
+    winter,
+  );
+  assert.deepEqual(selection.popularProducts.map((p) => p.id), ["popular", "year"]);
+  assert.deepEqual(selection.products.map((p) => p.id), ["gift", "pot"]);
+  assert.deepEqual(selectHomeProducts([old], [summer], winter), { products: [], popularProducts: [] });
+});
 
 test("取得から48時間以内かつ期間内の販促条件だけを有効にする", () => {
   const target = product();

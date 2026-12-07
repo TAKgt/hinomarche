@@ -1,3 +1,4 @@
+import { hasFreshPrice } from "./product-price";
 import type { Product } from "./types";
 
 export type FeatureDefinition = {
@@ -29,7 +30,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "iphone-cases",
     eyebrow: "SMARTPHONE ACCESSORIES",
-    title: "日本とのかかわりで選ぶiPhoneケース",
+    title: "日本製のiPhoneケースを探す｜革の産地とケースの製造地",
     shortTitle: "iPhoneケース",
     description:
       "栃木レザーや国内ブランドなど、日本とのかかわりを商品情報で確認できるiPhoneケースを紹介します。AI日本度と判定根拠も掲載しています。",
@@ -40,7 +41,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "charging-accessories",
     eyebrow: "CHARGING ACCESSORIES",
-    title: "日本とのかかわりで選ぶ充電ケーブル・充電器",
+    title: "充電ケーブル・充電器の生産国とメーカーを比較",
     shortTitle: "充電ケーブル・充電器",
     description:
       "スマホやタブレット用の充電ケーブル・充電器を比較できます。日本企業とのかかわりなど、商品情報をもとにしたAI日本度の判定根拠を掲載しています。",
@@ -58,7 +59,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "earphones-headphones",
     eyebrow: "PERSONAL AUDIO",
-    title: "日本とのかかわりで選ぶイヤホン・ヘッドホン",
+    title: "イヤホン・ヘッドホンの生産国を比較｜有線・ワイヤレス",
     shortTitle: "イヤホン・ヘッドホン",
     description:
       "有線・ワイヤレスのイヤホンやヘッドホンを紹介します。日本企業やブランドなどの商品情報をもとにしたAI日本度と、判定根拠を掲載しています。",
@@ -69,10 +70,10 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "rice-cookers",
     eyebrow: "RICE COOKERS",
-    title: "日本とのかかわりで選ぶ炊飯器・炊飯ジャー",
+    title: "日本製の炊飯器を探す｜生産国・容量・加熱方式を比較",
     shortTitle: "炊飯器・炊飯ジャー",
     description:
-      "炊飯器や炊飯ジャーを、価格・販売先レビュー・AI日本度から比較できます。AI日本度は、メーカーや生産地の商品情報をもとにした推定です。",
+      "象印とタイガーの電気炊飯器を、メーカー公表の型番・生産国・容量・加熱方式で比較。炊飯鍋を選ぶときの対応熱源も紹介します。",
     categorySlugs: ["electronics"],
     minScore: 70,
     titleTermGroups: [["炊飯器", "炊飯ジャー"]],
@@ -112,7 +113,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "pc-accessories",
     eyebrow: "DESK & PC ACCESSORIES",
-    title: "仕事環境を整えるPC・デスク周辺用品",
+    title: "PC・デスク周辺用品の生産国を比較｜スタンド・入力機器",
     shortTitle: "PC・デスク周辺用品",
     description:
       "PCスタンド、モニター台、入力機器などの周辺用品を紹介します。日本とのかかわりを商品情報で確認できる品を、AI日本度の判定根拠とともに掲載しています。",
@@ -132,7 +133,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "japanese-gift-ideas",
     eyebrow: "GIFT IDEAS",
-    title: "贈りものに選びたい日本の品",
+    title: "日本製・国産のギフトを探す｜お礼やお祝いの贈りもの",
     shortTitle: "贈りものに選びたい品",
     description:
       "お礼、お祝い、季節のご挨拶に選びやすい品を紹介します。価格や販売先レビューに加え、AI日本度の判定根拠も確認できます。",
@@ -219,7 +220,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "emergency-supplies",
     eyebrow: "PREPAREDNESS",
-    title: "日本とのかかわりで選ぶ防災・備蓄用品",
+    title: "非常食・保存水の産地を比較｜国産の備蓄用品を探す",
     shortTitle: "防災・備蓄用品",
     description:
       "非常食や保存水などの防災・備蓄用品を紹介します。国内の産地・企業・素材とのかかわりを、AIが商品情報から推定しています。",
@@ -229,10 +230,10 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "tochigi-leather-cases",
     eyebrow: "TOCHIGI LEATHER",
-    title: "AI日本度で選ぶ栃木レザーのスマホケース",
+    title: "栃木レザーのスマホケース｜革の産地とケースの製造地を確認",
     shortTitle: "栃木レザーのスマホケース",
     description:
-      "商品名に「栃木レザー」と記載されたスマホケースを比較できます。AI日本度の判定根拠と、商品の注目度を確認できます。",
+      "商品名に「栃木レザー」とあるケースを掲載しています。革の産地と、ケースを縫製した国はそれぞれ販売ページでご確認ください。",
     categorySlugs: ["smartphone", "fashion"],
     minScore: 50,
     titleTermGroups: [["栃木レザー"], ["ケース", "カバー"]],
@@ -240,7 +241,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "japanese-kitchen-knives",
     eyebrow: "KITCHEN KNIVES",
-    title: "日本とのかかわりで選ぶ包丁・キッチンナイフ",
+    title: "日本製の包丁を探す｜三徳包丁・小型包丁の産地とサイズ",
     shortTitle: "包丁・キッチンナイフ",
     description:
       "三徳包丁や小型包丁など、AI日本度80%以上の包丁を紹介します。スコアはAI推定で、商品ごとの判定根拠も掲載しています。",
@@ -274,7 +275,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "iron-frying-pans",
     eyebrow: "FRYING PANS",
-    title: "日本とのかかわりで選ぶ鉄フライパン",
+    title: "日本製の鉄フライパンを探す｜生産地・サイズ・対応熱源",
     shortTitle: "鉄フライパン",
     description:
       "鉄製を中心にフライパンを比較できます。メーカーや生産地の商品情報をもとにしたAI日本度と、判定根拠を掲載しています。",
@@ -345,7 +346,7 @@ export const FEATURES: FeatureDefinition[] = [
     title: "産地表示から探す日本茶・緑茶",
     shortTitle: "日本茶・緑茶",
     description:
-      "緑茶、ほうじ茶、玄米茶などの日本茶を紹介します。産地や原材料の商品情報をもとにしたAI日本度と、判定根拠を掲載しています。",
+      "緑茶、ほうじ茶、玄米茶を、ティーバッグ・粉末・茶葉から選べます。茶葉の原料原産地や内容量を比べるときの見方も紹介します。",
     categorySlugs: ["drinks", "food"],
     minScore: 80,
     titleTermGroups: [["緑茶", "日本茶", "ほうじ茶", "玄米茶"]],
@@ -440,7 +441,7 @@ export const FEATURES: FeatureDefinition[] = [
   {
     slug: "japanese-tools",
     eyebrow: "TOOLS & DIY",
-    title: "日本とのかかわりで選ぶ工具・園芸用品",
+    title: "日本製の工具・園芸用品を探す｜メーカーと生産地を比較",
     shortTitle: "工具・園芸用品",
     description:
       "工具、ペンチ、ニッパー、はさみなどを紹介します。メーカーや産地の商品情報をもとにしたAI日本度と、判定根拠を掲載しています。",
@@ -460,7 +461,7 @@ export function matchesFeatureProduct(
 ): boolean {
   if (!feature.categorySlugs.includes(product.categorySlug)) return false;
   if (product.score < feature.minScore) return false;
-  if (feature.maxPrice != null && (product.price == null || product.price > feature.maxPrice)) {
+  if (feature.maxPrice != null && (!hasFreshPrice(product) || product.price > feature.maxPrice)) {
     return false;
   }
 

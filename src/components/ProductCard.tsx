@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Product } from "@/lib/types";
-import { formatDate, formatPrice, SOURCE_LABEL } from "@/lib/format";
+import { ProductPrice } from "@/components/ProductPrice";
+import { SOURCE_LABEL } from "@/lib/format";
 import { ScoreRing } from "./ScoreRing";
 import { CheckMarksCompact } from "./CheckMarks";
-import { displayProductTitle } from "@/lib/product-title";
+import { displayProductTitle, isHometownTax } from "@/lib/product-title";
 import { ProductImpression } from "./ProductImpression";
 import { productCardImageUrl } from "@/lib/product-image";
 import {
@@ -27,7 +28,9 @@ export function ProductCard({
 }) {
   const displayTitle = displayProductTitle(product.title);
   const sourceLabel = SOURCE_LABEL[product.source];
-  const outboundLabel = `${sourceLabel}で価格を見る`;
+  const outboundLabel = isHometownTax(product.title)
+    ? `${sourceLabel}で寄付条件を見る`
+    : `${sourceLabel}で価格を見る`;
   const placement: ProductPlacement = {
     surface,
     surfaceKey,
@@ -44,7 +47,7 @@ export function ProductCard({
     product.reviewCount > 0;
   return (
     <article
-      className={`group flex h-full flex-col border border-line bg-white/60 hover:border-hinomaru hover:shadow-[0_8px_24px_rgba(34,31,26,0.08)] transition-all duration-300 rise rise-${Math.min(index % 4 + 1, 4)}`}
+      className={`group relative flex h-full flex-col border border-line bg-white/60 hover:border-hinomaru hover:shadow-[0_8px_24px_rgba(34,31,26,0.08)] transition-all duration-300 rise rise-${Math.min(index % 4 + 1, 4)}`}
     >
       <ProductImpression productId={product.id} placement={placement} />
       <Link href={detailUrl} className="block flex-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-hinomaru">
@@ -90,14 +93,7 @@ export function ProductCard({
             <h3 className="line-clamp-3 text-[13px] font-medium leading-snug transition-colors group-hover:text-hinomaru-deep md:line-clamp-2 md:text-sm">
               {displayTitle}
             </h3>
-            <p className="mt-2 font-mincho text-lg font-semibold md:mt-1.5">
-              {formatPrice(product.price)}
-            </p>
-            {product.price != null && (
-              <p className="mt-1 text-[10px] leading-relaxed text-sumi-soft">
-                価格取得: {formatDate(product.priceUpdatedAt)}
-              </p>
-            )}
+            <ProductPrice product={product} className="mt-2 font-mincho text-lg font-semibold md:mt-1.5" />
             {hasReview && (
               <p
                 className="mt-1 text-[11px] leading-tight text-sumi-soft"

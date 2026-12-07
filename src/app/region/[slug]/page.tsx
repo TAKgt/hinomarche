@@ -1,3 +1,4 @@
+import { hasFreshPrice } from "@/lib/product-price";
 import { kitchenShopsFeature } from "@/lib/kitchen-shops-feature";
 import { towelFeature } from "@/lib/towel-feature";
 import type { Metadata } from "next";
@@ -17,6 +18,8 @@ import { COMMERCIAL_TOPICS } from "@/lib/commercial-topics";
 import { siteOrigin } from "@/lib/site-url";
 import { displayProductTitle } from "@/lib/product-title";
 import type { Product } from "@/lib/types";
+
+export const revalidate = 3600;
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -68,7 +71,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
           .filter(
             (product) =>
               includesAny(product.title, knifeTerms) &&
-              product.price != null &&
+              hasFreshPrice(product) &&
               product.price <= 5000,
           )
           .sort(byReviewsThenScore),
@@ -80,7 +83,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
             (product) =>
               !includesAny(product.title, waterTerms) &&
               !includesAny(product.title, knifeTerms) &&
-              product.price != null &&
+              hasFreshPrice(product) &&
               product.price <= 1000,
           )
           .sort(byReviewsThenScore),

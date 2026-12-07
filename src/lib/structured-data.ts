@@ -1,9 +1,10 @@
 import type { Product } from "./types";
 import { siteOrigin } from "./site-url";
-import { displayProductTitle } from "./product-title";
+import { hasFreshPrice } from "./product-price";
+import { displayProductTitle, isHometownTax } from "./product-title";
 import { buildProductMetaDescription } from "./product-metadata";
 
-export function productStructuredData(product: Product, categoryName: string) {
+export function productStructuredData(product: Product, categoryName: string, now = new Date()) {
   const origin = siteOrigin();
   const productUrl = `${origin}/product/${product.id}`;
   const displayTitle = displayProductTitle(product.title);
@@ -19,7 +20,7 @@ export function productStructuredData(product: Product, categoryName: string) {
   if (product.imageUrl) productData.image = [product.imageUrl];
   const brand = product.brand || product.maker;
   if (brand) productData.brand = { "@type": "Brand", name: brand };
-  if (product.price != null) {
+  if (hasFreshPrice(product, now) && !isHometownTax(product.title)) {
     productData.offers = {
       "@type": "Offer",
       priceCurrency: "JPY",

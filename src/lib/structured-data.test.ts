@@ -49,6 +49,7 @@ test("Product snippetに画面表示と一致する商品名・価格・通貨�
   const data = productStructuredData(
     product(),
     "キッチン用品",
+    new Date("2026-08-20T00:00:00Z"),
   );
   const productData = data[0] as Record<string, unknown>;
   const breadcrumbData = data[1] as Record<string, unknown>;
@@ -69,6 +70,7 @@ test("在庫・返品・配送・レビューを取得していないときは�
   const productData = productStructuredData(
     product(),
     "キッチン用品",
+    new Date("2026-08-20T00:00:00Z"),
   )[0] as Record<string, unknown>;
   const offer = productData.offers as Record<string, unknown>;
 
@@ -85,7 +87,19 @@ test("画面に価格を表示できない商品にはOfferを出さない", () 
   const productData = productStructuredData(
     product({ price: null }),
     "キッチン用品",
+    new Date("2026-08-20T00:00:00Z"),
   )[0] as Record<string, unknown>;
 
   assert.equal("offers" in productData, false);
+});
+
+test("古い価格、取得日不明、寄付額は販売価格として構造化しない", () => {
+  const now = new Date("2026-08-20T00:00:00Z");
+  for (const item of [
+    product({ priceUpdatedAt: "2026-07-01T00:00:00Z" }),
+    product({ priceUpdatedAt: null }),
+    product({ title: "【ふるさと納税】緑茶" }),
+  ]) {
+    assert.equal("offers" in productStructuredData(item, "飲料", now)[0], false);
+  }
 });

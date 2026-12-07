@@ -1,4 +1,4 @@
-import { displayProductTitle } from "./product-title";
+import { displayProductTitle, isHometownTax } from "./product-title";
 import type { Product } from "./types";
 
 export const PRODUCT_META_TITLE_MAX_LENGTH = 60;
@@ -59,7 +59,10 @@ function truncateJapaneseExcerpt(value: string, maxLength: number): string {
 export function buildProductMetaTitle(
   product: Pick<Product, "title">,
 ): string {
-  return displayProductTitle(product.title, PRODUCT_META_TITLE_CONTENT_MAX_LENGTH);
+  const title = displayProductTitle(product.title, PRODUCT_META_TITLE_CONTENT_MAX_LENGTH);
+  if (!isHometownTax(product.title) || isHometownTax(title)) return title;
+  const suffix = "（ふるさと納税）";
+  return displayProductTitle(product.title, PRODUCT_META_TITLE_CONTENT_MAX_LENGTH - suffix.length) + suffix;
 }
 
 /** Next.jsのroot title template適用後と同じ形を監査する。 */

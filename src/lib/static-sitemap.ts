@@ -1,9 +1,5 @@
-import { kitchenShopsFeature } from "./kitchen-shops-feature";
+import { ALL_FEATURES } from "./feature-stories";
 import type { MetadataRoute } from "next";
-import { potteryFeature } from "./pottery-feature";
-import { shoyuFeature } from "./shoyu-feature";
-import { towelFeature } from "./towel-feature";
-import { FEATURES } from "./features";
 import { REGIONS } from "./regions";
 import type { Category } from "./types";
 
@@ -26,7 +22,7 @@ export function staticSitemapEntries(
     { url: `${baseUrl}/deals` },
     { url: `${baseUrl}/feature` },
     { url: `${baseUrl}/region` },
-    ...[...FEATURES, potteryFeature, shoyuFeature, towelFeature, kitchenShopsFeature].map((feature) => ({
+    ...ALL_FEATURES.map((feature) => ({
       url: `${baseUrl}/feature/${feature.slug}`,
     })),
     ...REGIONS.map((region) => ({

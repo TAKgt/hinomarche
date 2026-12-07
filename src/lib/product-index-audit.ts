@@ -158,7 +158,7 @@ export function summarizeProductPopulation(
     );
     if (assessment.technicalEligible) {
       summary.technicalEligible++;
-      if (current && record.isPublished && !hiddenLowTier) {
+      if (assessment.indexable && current && record.isPublished && !hiddenLowTier) {
         summary.sitemapEligible++;
       }
     } else {

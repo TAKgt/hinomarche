@@ -213,6 +213,7 @@ export function toProductEditorialEvidence(
     PRIMARY_SOURCE_KINDS.has(input.sourceKind) &&
     isSafeEditorialSourceUrl(input.sourceUrl);
   return {
+    productInputHash: input.productInputHash,
     primarySourceUrl: primarySource ? input.sourceUrl : null,
     sourceExcerpt: primarySource ? input.sourceExcerpt : null,
     retrievedAt: primarySource ? input.retrievedAt : null,
@@ -259,7 +260,7 @@ export function summarizeProductEvidence(
 
 /**
  * 公開可能な一次情報だけを、商品単位の編集品質入力へまとめる。
- * 複数の主張がある商品では、各必須要素を欠落させないよう安全側で結合する。
+ * 独自比較を優先し、検証の異なる行から項目を継ぎ合わせない。
  */
 export function publicEditorialEvidenceByProduct(
   records: readonly ProductEvidenceInput[],
@@ -271,17 +272,9 @@ export function publicEditorialEvidenceByProduct(
     const evidence = toProductEditorialEvidence(record);
     if (!evidence.primarySourceUrl) continue;
     const current = result.get(record.productId);
-    result.set(record.productId, {
-      primarySourceUrl:
-        current?.primarySourceUrl ?? evidence.primarySourceUrl,
-      sourceExcerpt: current?.sourceExcerpt ?? evidence.sourceExcerpt,
-      retrievedAt: current?.retrievedAt ?? evidence.retrievedAt,
-      humanVerifiedAt:
-        current?.humanVerifiedAt ?? evidence.humanVerifiedAt,
-      hasIndependentComparison:
-        (current?.hasIndependentComparison ?? false) ||
-        evidence.hasIndependentComparison,
-    });
+    if (!current || (!current.hasIndependentComparison && evidence.hasIndependentComparison)) {
+      result.set(record.productId, evidence);
+    }
   }
 
   return result;

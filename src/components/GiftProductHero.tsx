@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatDate, formatPrice, SOURCE_LABEL } from "@/lib/format";
+import { ProductPrice } from "@/components/ProductPrice";
+import { SOURCE_LABEL } from "@/lib/format";
 import { productFeatureImageUrl } from "@/lib/product-image";
 import {
   productPlacementFragment,
@@ -68,12 +69,7 @@ export function GiftProductHero({
             >
               {title}
             </h2>
-            <p className="mt-6 font-mincho text-3xl font-semibold sm:text-4xl">
-              {formatPrice(product.price)}
-            </p>
-            <p className="mt-2 text-xs text-sumi-soft">
-              価格取得: {formatDate(product.priceUpdatedAt)}
-            </p>
+            <ProductPrice product={product} className="mt-6 font-mincho text-3xl font-semibold sm:text-4xl" />
 
             <dl className="mt-7 grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 border-y border-line py-5 text-sm">
               <dt className="text-sumi-soft">販売先レビュー</dt>

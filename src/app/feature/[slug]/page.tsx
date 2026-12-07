@@ -1,3 +1,6 @@
+import { OriginGuideArticle } from "@/components/OriginGuideArticle";
+import { ORIGIN_GUIDES } from "@/lib/origin-guides";
+import { hasFreshPrice } from "@/lib/product-price";
 import { RiceCookerComparison } from "@/components/RiceCookerComparison";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -18,6 +21,8 @@ import { siteOrigin } from "@/lib/site-url";
 import { displayProductTitle } from "@/lib/product-title";
 import { selectCategoryDiverseProducts } from "@/lib/product-selection";
 import type { Product } from "@/lib/types";
+
+export const revalidate = 3600;
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -114,7 +119,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
       {
         label: "1,500円以下から比較",
         candidates: products
-          .filter((product) => product.price != null && product.price <= 1500)
+          .filter((product) => hasFreshPrice(product) && product.price <= 1500)
           .sort(byReviewsThenScore),
       },
       {
@@ -122,7 +127,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
         candidates: products
           .filter(
             (product) =>
-              product.price != null && product.price > 1500 && product.price <= 3000,
+              hasFreshPrice(product) && product.price > 1500 && product.price <= 3000,
           )
           .sort(byReviewsThenScore),
       },
@@ -131,7 +136,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
         candidates: products
           .filter(
             (product) =>
-              product.price != null && product.price > 3000 && product.price <= 5000,
+              hasFreshPrice(product) && product.price > 3000 && product.price <= 5000,
           )
           .sort(byReviewsThenScore),
       },
@@ -158,7 +163,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
           .filter(
             (product) =>
               hasFormalGiftUse(product) &&
-              product.price != null &&
+              hasFreshPrice(product) &&
               product.price <= 1000,
           )
           .sort(byReviewsThenScore),
@@ -179,7 +184,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
             (product) =>
               !hasFormalGiftUse(product) &&
               product.title.includes("セット") &&
-              product.price != null &&
+              hasFreshPrice(product) &&
               product.price <= 5000,
           )
           .sort(byReviewsThenScore),
@@ -284,7 +289,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
     {
       label: "5,000円以下から比較",
       candidates: products
-        .filter((product) => product.price != null && product.price <= 5000)
+        .filter((product) => hasFreshPrice(product) && product.price <= 5000)
         .sort(
           (a, b) =>
             (b.reviewCount ?? 0) - (a.reviewCount ?? 0) ||
@@ -459,12 +464,13 @@ function comparisonHeading(slug: string): string {
 }
 
 export function generateStaticParams() {
-  return FEATURES.map((feature) => ({ slug: feature.slug }));
+  return [...FEATURES, ...ORIGIN_GUIDES].map(({ slug }) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const feature = getFeature(slug);
+  const guide = ORIGIN_GUIDES.find((item) => item.slug === slug);
+  const feature = guide ?? getFeature(slug);
   if (!feature) return {};
   return {
     title: feature.title,
@@ -474,15 +480,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: feature.title,
       description: feature.description,
       url: `/feature/${feature.slug}`,
-      type: "website",
+      type: guide ? "article" : "website",
     },
   };
 }
 
 export default async function FeaturePage({ params }: Props) {
   const { slug } = await params;
+  const article = ORIGIN_GUIDES.find((guide) => guide.slug === slug);
+  if (article) return <OriginGuideArticle guide={article} />;
   const feature = getFeature(slug);
   if (!feature) notFound();
+  const relatedGuide = ORIGIN_GUIDES.find((guide) => guide.featureSlug === slug);
 
   const productCandidates = await getFeatureProducts({
     categorySlugs: feature.categorySlugs,
@@ -568,6 +577,9 @@ export default async function FeaturePage({ params }: Props) {
           <nav className="collection-jump-links" aria-label="ページ内の案内">
             <a href={isGiftLanding && highlights[0] ? "#gift-candidate" : "#products"}>商品を見る</a>
             {feature.selectionGuide && <a href="#selection-guide">選び方を読む</a>}
+            {relatedGuide && (
+              <Link href={`/feature/${relatedGuide.slug}`}>{relatedGuide.shortTitle}</Link>
+            )}
             <a href="#related-features">関連する特集</a>
           </nav>
         </div>
