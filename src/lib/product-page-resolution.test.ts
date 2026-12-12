@@ -122,3 +122,14 @@ test("存在しない商品だけ404にする", () => {
     /NEXT_HTTP_ERROR_FALLBACK;404/,
   );
 });
+
+test("既存商品でも根拠の文字化けがあればURLだけを残し、判定・購入リンク・検索登録を止める", () => {
+  const product = page({ evidenceText: "岩手県盛岘市産" });
+  const result = resolveProductPage(product, now);
+  assert.equal(result.urlVisible, true);
+  assert.equal(result.currentProduct, null);
+  assert.equal(result.purchaseLinkEligible, false);
+  const metadata = buildProductPageMetadata(product, now);
+  assert.deepEqual(metadata.robots, { index: false, follow: true });
+  assert.doesNotMatch(JSON.stringify(metadata), /盛岘/);
+});

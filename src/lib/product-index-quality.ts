@@ -36,6 +36,7 @@ export type ProductEditorialExclusionReason =
 
 export type ProductInformationConsistencyReason =
   | "checks_missing"
+  | "invalid_evidence_text"
   | "year_not_in_source"
   | "number_not_in_source"
   | "manufacturing_origin_conflict"
@@ -318,6 +319,7 @@ const EXCLUSION_REASONS: ProductIndexExclusionReason[] = [
 
 const CONSISTENCY_REASONS: ProductInformationConsistencyReason[] = [
   "checks_missing",
+  "invalid_evidence_text",
   "year_not_in_source",
   "number_not_in_source",
   "manufacturing_origin_conflict",

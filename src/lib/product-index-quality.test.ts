@@ -190,6 +190,7 @@ test("改善後の復帰: URLや公開状態を変えずに再評価でsitemap�
     },
     consistencyIssueCounts: {
       checks_missing: 0,
+      invalid_evidence_text: 0,
       year_not_in_source: 0,
       number_not_in_source: 0,
       manufacturing_origin_conflict: 0,

@@ -142,3 +142,25 @@ test("取得から48時間を超えた情報はすべて表示しない", () => 
     points: false,
   });
 });
+
+test("冬のトップ・食品では旧年産、締切、判定の破損を除き、通常購入と寄付を別々に数える", async () => {
+  const { categoryPageItems } = await import("./listing-policy");
+  const { seasonalKeyword } = await import("./seasons");
+  const winter = new Date("2026-12-12T00:00:00Z");
+  const row = (title: string) => product({ id: title, title, priceUpdatedAt: winter.toISOString() });
+  const items = [
+    row("7/18/23:59まで★半額クーポン みそ"), row("７月１８日までクーポン しょうゆ"),
+    row("お中元 そうめん"), row("令和７年産 米 10kg"), row("2025年産 ひとめぼれ"),
+    { ...row("米"), evidenceText: "岩手県盛岘市産" },
+    row("令和8年産 新米 5kg"), row("【ふるさと納税】うなぎ"), row("保温ボトル"),
+  ];
+  const ordinary = categoryPageItems(items, winter, false, 2, 1);
+  assert.equal(ordinary.totalCount, 2);
+  assert.equal(ordinary.totalPages, 2);
+  assert.equal(ordinary.products[0].title, "保温ボトル");
+  assert.equal(categoryPageItems(items, winter, true, 1, 60).totalCount, 1);
+  assert.deepEqual(selectHomeProducts(items, [], winter).products.map(p => p.id), ["令和8年産 新米 5kg", "保温ボトル"]);
+  assert.equal(seasonalKeyword("米 令和7年産 10kg", "food", winter), "米 令和8年産 10kg");
+  assert.equal(seasonalKeyword("うなぎ 国産 お中元", "food", winter), "うなぎ 国産 お歳暮");
+  assert.equal(seasonalKeyword("米 令和7年産", "food", new Date("2027-08-31T15:00Z")), "米 令和9年産");
+});

@@ -1,3 +1,6 @@
+import { canList, categoryPageItems } from "./listing-policy";
+import { hasInvalidEvidence } from "./evidence-text";
+import { isHometownTax } from "./product-title";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import type {
@@ -274,11 +277,8 @@ export type PublishedProductPage = {
 };
 
 async function queryPublishedProducts(
-  opts: PublishedProductOptions & {
-    offset?: number;
-    includeTotal?: boolean;
-  },
-): Promise<{ products: Product[]; totalCount: number | null }> {
+  opts: PublishedProductOptions & { offset?: number },
+): Promise<Product[]> {
   const {
     categorySlug,
     sort = "featured",
@@ -287,16 +287,13 @@ async function queryPublishedProducts(
     reviewFilter,
     limit = CATEGORY_PAGE_SIZE,
     offset = 0,
-    includeTotal = false,
   } = opts;
 
-  const freshAt = opts.freshAt ?? (
-    priceFilter || sort === "price_asc" || sort === "price_desc" ? new Date() : undefined
-  );
+  const freshAt = opts.freshAt ?? new Date();
 
   if (isDemoMode()) {
     let items = demoProducts as unknown as Product[];
-    if (freshAt) items = items.filter((p) => hasFreshPrice(p, freshAt));
+    items = items.filter((p) => hasFreshPrice(p, freshAt));
     if (categorySlug) items = items.filter((p) => p.categorySlug === categorySlug);
     if (tier) items = items.filter((p) => p.tier === tier);
     if (!showLowTier()) items = items.filter((p) => p.tier !== "low");
@@ -332,25 +329,16 @@ async function queryPublishedProducts(
       }
       return b.score - a.score || compareProductIds(a, b);
     });
-    return {
-      products: items.slice(offset, offset + limit),
-      totalCount: includeTotal ? items.length : null,
-    };
+    return items.slice(offset, offset + limit);
   }
 
-  const source = publicSupabase().from("products_with_judgment");
-  let query = (
-    includeTotal
-      ? source.select("*", { count: "exact" })
-      : source.select("*")
-  )
+  let query = publicSupabase().from("products_with_judgment")
+    .select("*")
     .eq("is_published", true)
     .range(offset, offset + limit - 1);
-  if (freshAt) {
-    query = query.gt("price", 0)
-      .gte("price_updated_at", earliestPriceDate(freshAt).toISOString())
-      .lte("price_updated_at", freshAt.toISOString());
-  }
+  query = query.gt("price", 0)
+    .gte("price_updated_at", earliestPriceDate(freshAt).toISOString())
+    .lte("price_updated_at", freshAt.toISOString());
   if (categorySlug) query = query.eq("category_slug", categorySlug);
   if (tier) query = query.eq("tier", tier);
   if (!showLowTier()) query = query.neq("tier", "low");
@@ -381,44 +369,32 @@ async function queryPublishedProducts(
   } else query = query.order("score", { ascending: false });
   query = query.order("id", { ascending: true });
 
-  const { data, error, count } = await query;
+  const { data, error } = await query;
   if (error) throw error;
-  return {
-    products: data.map(rowToProduct),
-    totalCount: includeTotal ? count ?? 0 : null,
-  };
+  return data.map(rowToProduct);
 }
 
-export async function getPublishedProducts(
-  opts: PublishedProductOptions,
-): Promise<Product[]> {
-  const result = await queryPublishedProducts(opts);
-  return result.products;
+export async function getPublishedProducts(opts: PublishedProductOptions): Promise<Product[]> {
+  const now = opts.freshAt ?? new Date();
+  const rows = await queryPublishedProducts({ ...opts, freshAt: now });
+  return rows.filter((p) => canList(p, now) && !isHometownTax(p.title));
 }
 
 export async function getPublishedProductPage(
   opts: Omit<PublishedProductOptions, "limit"> & {
     page?: number;
     pageSize?: number;
+    donation?: boolean;
   },
 ): Promise<PublishedProductPage> {
   const currentPage = Math.max(1, Math.floor(opts.page ?? 1));
   const pageSize = Math.max(1, Math.floor(opts.pageSize ?? CATEGORY_PAGE_SIZE));
-  const result = await queryPublishedProducts({
-    ...opts,
-    limit: pageSize,
-    offset: (currentPage - 1) * pageSize,
-    includeTotal: true,
-  });
-  const totalCount = result.totalCount ?? 0;
-
-  return {
-    products: result.products,
-    totalCount,
-    currentPage,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
-  };
+  const now = opts.freshAt ?? new Date();
+  // 対象カテゴリの価格取得後30日以内の候補をDBの並び順で読み、季節・購入方法を判定してからページを切る。
+  const rows = await readAllPages((from, to) => queryPublishedProducts({
+    ...opts, freshAt: now, offset: from, limit: to - from + 1,
+  }), 250);
+  return { currentPage, pageSize, ...categoryPageItems(rows, now, opts.donation, currentPage, pageSize) };
 }
 
 export async function getTopProducts(limit = 12, freshAt?: Date): Promise<Product[]> {
@@ -469,7 +445,7 @@ function demoDealProducts(now: Date): Product[] {
       pointRateEndAt: index >= 2 && index < 5 ? endAt : null,
       promotionFetchedAt: fetchedAt,
     }))
-    .filter((product) => hasActivePromotion(product, now));
+    .filter((product) => canList(product, now) && hasActivePromotion(product, now));
 }
 
 /** 楽天から直近48時間以内に取得した、現在有効な販促条件つき公開商品。 */
@@ -532,7 +508,7 @@ export async function getDealProducts(limit = 300, now = new Date()): Promise<Pr
   }
 
   return rows
-    .filter((product) => hasActivePromotion(product, now))
+    .filter((product) => canList(product, now) && hasActivePromotion(product, now))
     .sort(
       (a, b) =>
         productFeaturedScore(b) - productFeaturedScore(a) ||
@@ -555,7 +531,7 @@ export async function searchPublishedProducts(
   if (isDemoMode()) {
     return (demoProducts as unknown as Product[])
       .filter((product) => showLowTier() || product.tier !== "low")
-      .filter((product) => matchesProductSearch(product, terms))
+      .filter((product) => !hasInvalidEvidence(product.evidenceText) && matchesProductSearch(product, terms))
       .filter((product) => matchesShoppingFilters(product, priceFilter, reviewFilter))
       .sort((a, b) => productFeaturedScore(b) - productFeaturedScore(a) || b.score - a.score)
       .slice(0, limit);
@@ -603,7 +579,7 @@ export async function searchPublishedProducts(
     }
   }
   return [...candidates.values()]
-    .filter((product) => matchesProductSearch(product, terms))
+    .filter((product) => !hasInvalidEvidence(product.evidenceText) && matchesProductSearch(product, terms))
     .filter((product) => matchesShoppingFilters(product, priceFilter, reviewFilter))
     .sort((a, b) => productFeaturedScore(b) - productFeaturedScore(a) || b.score - a.score)
     .slice(0, limit);
@@ -695,9 +671,9 @@ export async function getFeatureProducts(opts: {
     titleTermGroups,
     excludeTitleTerms,
   };
-  const freshAt = opts.freshAt ?? (maxPrice != null ? new Date() : undefined);
+  const freshAt = opts.freshAt ?? new Date();
   const matches = (product: Product) =>
-    (!freshAt || hasFreshPrice(product, freshAt)) && matchesFeatureProduct(definition, product);
+    canList(product, freshAt) && matchesFeatureProduct(definition, product);
 
   if (isDemoMode()) {
     return (demoProducts as unknown as Product[])
@@ -716,11 +692,9 @@ export async function getFeatureProducts(opts: {
     .order("demand_score", { ascending: false })
     .limit(250);
   if (maxPrice != null) query = query.lte("price", maxPrice);
-  if (freshAt) {
-    query = query.gt("price", 0)
-      .gte("price_updated_at", earliestPriceDate(freshAt).toISOString())
-      .lte("price_updated_at", freshAt.toISOString());
-  }
+  query = query.gt("price", 0)
+    .gte("price_updated_at", earliestPriceDate(freshAt).toISOString())
+    .lte("price_updated_at", freshAt.toISOString());
   const { data, error } = await query;
   if (error) throw error;
   return data.map(rowToProduct).filter(matches).slice(0, limit);
@@ -741,7 +715,8 @@ export async function getRegionProducts(opts: {
     titleTerms,
     minScore,
   };
-  const matches = (product: Product) => matchesRegionProduct(definition, product);
+  const now = new Date();
+  const matches = (product: Product) => canList(product, now) && matchesRegionProduct(definition, product);
 
   if (isDemoMode()) {
     return (demoProducts as unknown as Product[])
@@ -758,12 +733,15 @@ export async function getRegionProducts(opts: {
     .select("*")
     .eq("is_published", true)
     .gte("score", minScore)
+    .gt("price", 0)
+    .gte("price_updated_at", earliestPriceDate(now).toISOString())
+    .lte("price_updated_at", now.toISOString())
     .or(titleFilter)
     .order("featured_score", { ascending: false })
     .order("demand_score", { ascending: false })
-    .limit(limit);
+    .limit(limit * 3);
   if (error) throw error;
-  return data.map(rowToProduct).filter(matches);
+  return data.map(rowToProduct).filter(matches).slice(0, limit);
 }
 
 export async function getProduct(id: string): Promise<Product | null> {
@@ -1053,7 +1031,7 @@ export async function getRelatedProducts(product: Product, limit = 4): Promise<P
     return (demoProducts as unknown as Product[])
       .filter(
         (item) =>
-          item.id !== product.id &&
+          canList(item, new Date()) && item.id !== product.id &&
           item.categorySlug === product.categorySlug &&
           item.score >= 80
       )
@@ -1073,7 +1051,8 @@ export async function getRelatedProducts(product: Product, limit = 4): Promise<P
     .order("score", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return data.map(rowToProduct);
+  const now = new Date();
+  return data.map(rowToProduct).filter((item) => canList(item, now));
 }
 
 async function latestJudgment(
@@ -1220,8 +1199,8 @@ export async function getOfferTargets(now: Date): Promise<OfferTarget[]> {
   if (isDemoMode()) throw new Error("在庫確認にはデータベースが必要です");
   const db = adminSupabase();
   const candidates = await readAllPages(async (from, to) => {
-    const { data, error } = await db.from("products")
-      .select("id,title,fetched_at")
+    const { data, error } = await db.from("products_with_judgment")
+      .select("id,title,fetched_at,category_slug,score,featured_score,review_count,review_average,price")
       .eq("source", "rakuten")
       .eq("is_published", true)
       .eq("judgment_status", "current")
@@ -1233,7 +1212,7 @@ export async function getOfferTargets(now: Date): Promise<OfferTarget[]> {
   const ids = selectOfferTargets(candidates, now);
   if (!ids.length) return [];
   const { data, error } = await db.from("products")
-    .select("id,source_item_id,title,description,maker,brand,judgment_input_hash,fetched_at,updated_at,rakuten_stock_checked_at")
+    .select("id,source_item_id,item_url,title,description,maker,brand,judgment_input_hash,fetched_at,updated_at,rakuten_stock_checked_at")
     .eq("source", "rakuten")
     .eq("is_published", true)
     .eq("judgment_status", "current")

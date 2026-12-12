@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { navigationCategories, coreCategories } from "@/lib/category-navigation";
 import type { Category } from "@/lib/types";
 
 export function CategoryMenu({ categories }: { categories: Category[] }) {
@@ -86,7 +87,7 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
           ジャンルから探す
         </p>
         <div className="grid grid-cols-2 gap-px border border-line bg-line">
-          {categories.map((category, index) => (
+          {navigationCategories(categories).map((category, index) => (
             <Link
               key={category.slug}
               href={`/category/${category.slug}`}
@@ -97,7 +98,7 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
                   : ""
               }`}
             >
-              {category.name}
+              <span className={coreCategories.includes(category.slug) ? "font-bold text-hinomaru-deep" : ""}>{category.name}</span>
             </Link>
           ))}
         </div>

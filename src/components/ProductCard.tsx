@@ -36,6 +36,7 @@ export function ProductCard({
     surfaceKey,
     position: index + 1,
   };
+  const titleId = "card-" + [surface, surfaceKey, index, product.id].join("-");
   const outboundUrl = `/go/${product.id}?target=primary&${productPlacementQuery(placement)}`;
   const detailUrl = `/product/${product.id}${productPlacementFragment(placement)}`;
   const imageLoading = productCardImageLoading(surface, index);
@@ -56,7 +57,7 @@ export function ProductCard({
             // eslint-disable-next-line @next/next/no-img-element -- 外部モール画像はドメインが多岐に渡るためimgで表示
             <img
               src={productCardImageUrl(product.imageUrl)}
-              alt={displayTitle}
+              alt=""
               width={320}
               height={320}
               data-product-card-image=""
@@ -69,28 +70,24 @@ export function ProductCard({
           ) : (
             <div className="size-full flex items-center justify-center p-6">
               <span className="tategaki font-mincho text-sumi-soft/70 text-sm max-h-full overflow-hidden">
-                {displayTitle.slice(0, 12)}
+                画像なし
               </span>
             </div>
           )}
           <span className="absolute left-0 top-3 bg-sumi text-washi text-[11px] tracking-wider px-2.5 py-1">
-            {sourceLabel}
+            {isHometownTax(product.title) ? "ふるさと納税" : sourceLabel}
           </span>
-          <div className="absolute bottom-2 right-2 md:hidden">
-            <ScoreRing score={product.score} size={44} />
-            <span className="mt-1 block rounded-sm bg-white px-1 py-0.5 text-center text-[10px] text-sumi">AI推定</span>
+          <div className="absolute bottom-2 right-2 flex flex-col items-center gap-1">
+            <ScoreRing score={product.score} size={48} />
+            <span aria-hidden="true" className="rounded-sm bg-white/95 px-1 py-0.5 text-center text-[10px] text-sumi">
+              AI日本度（AI推定）
+            </span>
           </div>
         </div>
 
-        <div className="p-3 md:flex md:gap-3 md:p-4">
-          <div className="hidden shrink-0 pt-0.5 md:block">
-            <ScoreRing score={product.score} size={52} />
-            <p className="mt-1 text-center text-[10px] text-sumi-soft leading-tight">
-              AI日本度（AI推定）
-            </p>
-          </div>
+        <div className="p-3 md:p-4">
           <div className="min-w-0">
-            <h3 className="line-clamp-3 text-[13px] font-medium leading-snug transition-colors group-hover:text-hinomaru-deep md:line-clamp-2 md:text-sm">
+            <h3 id={titleId} className="line-clamp-3 text-[13px] font-medium leading-snug transition-colors group-hover:text-hinomaru-deep md:line-clamp-2 md:text-sm">
               {displayTitle}
             </h3>
             <ProductPrice product={product} className="mt-2 font-mincho text-lg font-semibold md:mt-1.5" />
@@ -122,7 +119,8 @@ export function ProductCard({
           href={outboundUrl}
           target="_blank"
           rel="nofollow sponsored noopener"
-          aria-label={`${displayTitle}を${outboundLabel}`}
+          id={titleId + "-action"}
+          aria-labelledby={titleId + " " + titleId + "-action"}
           className="block w-full border border-sumi/25 bg-white/50 px-2 py-3 text-center text-xs font-medium text-sumi transition-colors hover:border-hinomaru hover:bg-hinomaru hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hinomaru md:py-2.5"
         >
           {outboundLabel}

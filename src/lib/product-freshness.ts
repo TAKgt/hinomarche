@@ -1,9 +1,11 @@
+import { hasInvalidEvidence } from "./evidence-text";
 import { createHash } from "node:crypto";
 import type { Judgment, RawProduct } from "./types";
 
 const JUDGMENT_INPUT_VERSION = "v1";
 
 export type JudgmentConsistencyIssue =
+  | "invalid_evidence_text"
   | "year_not_in_source"
   | "number_not_in_source"
   | "manufacturing_origin_conflict"
@@ -225,6 +227,7 @@ export function detectJudgmentConsistencyIssues(
     detectSourceConsistencyIssues(raw),
   );
 
+  if (hasInvalidEvidence(evidenceText)) issues.add("invalid_evidence_text");
   for (const claim of numericClaims(evidenceText)) {
     if (sourceNumericClaims.has(claim)) continue;
     if (/^(?:19|20)\d{2}年$/.test(claim)) {

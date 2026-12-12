@@ -199,3 +199,36 @@ test("不正・未設定の販促値は表示対象にしない", () => {
   assert.equal(product.pointRateStartAt, null);
   assert.equal(product.pointRateEndAt, null);
 });
+
+test("商品コードと元URLの一致を確認した名称変更だけを非公開・再判定待ちへ戻す", () => {
+  const url = "https://item.rakuten.co.jp/shop/tea/";
+  const item = { ...target, item_url: url };
+  const offer = parseRakutenOffer(item.source_item_id, { ...response, itemName: "緑茶 200g", itemUrl: url });
+  assert.ok(offer);
+  const update = offerUpdate(item, offer, checked);
+  assert.ok(update);
+  assert.equal(update.judgment_status, "pending");
+  assert.equal(update.is_published, false);
+  assert.equal(update.title, "緑茶 200g");
+  assert.equal(update.featured_score, 0);
+  assert.equal(update.promotion_fetched_at, null);
+  assert.equal(update.judgment_input_hash, judgmentInputHash({ ...target, title: offer.title, source: "rakuten" }));
+  assert.equal(offerUpdate(item, { ...offer, itemCode: "other:item" }, checked), null);
+  assert.equal(offerUpdate(item, { ...offer, itemUrl: url + "other" }, checked), null);
+  assert.equal(offerUpdate(item, { ...offer, captionReceived: false }, checked), null);
+  assert.equal(offerUpdate(item, { ...offer, itemUrl: null }, checked), null);
+  assert.equal(offerUpdate(target, offer, checked), null);
+});
+
+test("全体巡回の前に注目、高評価、特集、カテゴリ上位の候補を選ぶ", () => {
+  const rest = Array.from({ length: 90 }, (_, i) => ({ ...target, score: 60, featured_score: 65, category_slug: "food", title: "出汁", id: "s" + i }));
+  const priority = [
+    { ...rest[0], id: "top", featured_score: 90 },
+    { ...rest[0], id: "reviews", review_average: 4.5, review_count: 1200 },
+    { ...rest[0], id: "rice", title: "令和8年産 無洗米", score: 90 },
+    { ...rest[0], id: "stationery", category_slug: "stationery" },
+  ];
+  const ids = selectOfferTargets([...rest, ...priority], checked);
+  assert.equal(ids.length, 30);
+  for (const { id } of priority) assert.ok(ids.slice(0, 24).includes(id));
+});

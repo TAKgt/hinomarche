@@ -140,3 +140,10 @@ test("品質監査は個別値を返さず重複・長さだけを集計する",
   });
   assert.doesNotMatch(JSON.stringify(summary), /example-product|another-product/);
 });
+
+test("初回限定や星付きの宣伝を外し、長い商品名でも末尾の内容量を維持する", () => {
+  assert.equal(displayProductTitle("＼初回限定／☆五ツ星受賞☆ 岩手 ひとめぼれ 5kg"), "岩手 ひとめぼれ 5kg");
+  assert.equal(displayProductTitle("7/18/23:59まで★半額クーポン 信州みそ 650g"), "信州みそ 650g");
+  const result = displayProductTitle("新潟 コシヒカリ " + "白米 贈り物 ".repeat(9) + "5kg×2袋");
+  assert.ok(result.length <= 40 && result.endsWith("5kg×2袋"));
+});

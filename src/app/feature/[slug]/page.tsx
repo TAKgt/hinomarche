@@ -1,3 +1,4 @@
+import { riceGuide } from "@/lib/selection-guides";
 import { OriginGuideArticle } from "@/components/OriginGuideArticle";
 import { ORIGIN_GUIDES } from "@/lib/origin-guides";
 import { hasFreshPrice } from "@/lib/product-price";
@@ -18,7 +19,7 @@ import { getFeatureProducts } from "@/lib/db";
 import { FEATURES, getFeature, getRelatedFeatures } from "@/lib/features";
 import { COMMERCIAL_TOPICS } from "@/lib/commercial-topics";
 import { siteOrigin } from "@/lib/site-url";
-import { displayProductTitle } from "@/lib/product-title";
+import { displayProductTitle, isHometownTax } from "@/lib/product-title";
 import { selectCategoryDiverseProducts } from "@/lib/product-selection";
 import type { Product } from "@/lib/types";
 
@@ -115,7 +116,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
   }
 
   if (slug === "gifts-under-5000-yen") {
-    return selectUniqueHighlights([
+    const highlights = selectUniqueHighlights([
       {
         label: "1,500円以下から比較",
         candidates: products
@@ -141,6 +142,14 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
           .sort(byReviewsThenScore),
       },
     ]);
+    return highlights.map(({ label, product }) => {
+      // 価格帯を比べる見出しに、先頭の値引き告知だけが残るのを防ぐ。
+      const title = product.title.replace(
+        /^\s*＼([^／]+)／\s*(?=\S)/u,
+        (prefix, text: string) => /\d円\s*OFF/i.test(text.normalize("NFKC")) ? "" : prefix,
+      );
+      return { label, product: { ...product, title } };
+    });
   }
 
   if (slug === "imabari-towel-gifts") {
@@ -222,25 +231,7 @@ function getProductHighlights(slug: string, products: Product[]): ProductHighlig
     ]);
   }
 
-  if (slug === "regional-japanese-rice") {
-    const isHometownTax = (product: Product) => product.title.includes("ふるさと納税");
-    return selectUniqueHighlights([
-      {
-        label: "通常購入をレビュー件数から比較",
-        candidates: products.filter((product) => !isHometownTax(product)).sort(byReviewsThenScore),
-      },
-      {
-        label: "無洗米をレビュー件数から比較",
-        candidates: products
-          .filter((product) => product.title.includes("無洗米"))
-          .sort(byReviewsThenScore),
-      },
-      {
-        label: "ふるさと納税の返礼品から比較",
-        candidates: products.filter(isHometownTax).sort(byReviewsThenScore),
-      },
-    ]);
-  }
+  if (slug === "regional-japanese-rice") return [];
 
   if (slug === "iron-frying-pans") {
     const eggPanTerms = ["卵焼", "玉子焼", "たまご焼", "エッグパン"];
@@ -322,9 +313,6 @@ function highlightDescription(slug: string): string {
   }
   if (slug === "japanese-green-tea") {
     return "ティーバッグ、粉末、茶葉の異なる形から候補を確認できます。";
-  }
-  if (slug === "regional-japanese-rice") {
-    return "通常購入、無洗米、ふるさと納税の異なる条件から候補を確認できます。";
   }
   if (slug === "iron-frying-pans") {
     return "焼き物向け、手入れに関する表示、卵焼き器の用途別に候補を確認できます。";
@@ -458,7 +446,6 @@ function comparisonHeading(slug: string): string {
     "imabari-towel-gifts": "今治タオルを贈る用途とセット内容で比べる",
     "japanese-kitchen-knives": "包丁をレビュー件数・価格・AI日本度で比べる",
     "iron-frying-pans": "フライパンを用途と手入れの表示で比べる",
-    "regional-japanese-rice": "お米を通常購入・無洗米・返礼品から比べる",
   };
   return headings[slug] ?? "用途に合う商品を比べる";
 }
@@ -493,15 +480,20 @@ export default async function FeaturePage({ params }: Props) {
   if (!feature) notFound();
   const relatedGuide = ORIGIN_GUIDES.find((guide) => guide.featureSlug === slug);
 
+  const rice = slug === "regional-japanese-rice";
   const productCandidates = await getFeatureProducts({
     categorySlugs: feature.categorySlugs,
     minScore: feature.minScore,
     maxPrice: feature.maxPrice,
     titleTermGroups: feature.titleTermGroups,
     excludeTitleTerms: feature.excludeTitleTerms,
-    limit: feature.slug === "japanese-gift-ideas" ? 80 : 24,
+    limit: rice ? 250 : feature.slug === "japanese-gift-ideas" ? 80 : 24,
   });
-  const products = feature.slug === "japanese-gift-ideas"
+  const riceGroups = rice ? [
+    { label: "通常購入のお米・無洗米", items: productCandidates.filter((p) => !isHometownTax(p.title)).slice(0, 12) },
+    { label: "ふるさと納税の返礼品", items: productCandidates.filter((p) => isHometownTax(p.title)).slice(0, 12) },
+  ] : [];
+  const products = rice ? riceGroups.flatMap((group) => group.items) : feature.slug === "japanese-gift-ideas"
     ? selectCategoryDiverseProducts(productCandidates, { limit: 24, maxPerCategory: 4 })
     : productCandidates;
   const isGiftLanding = feature.slug === "japanese-gift-ideas";
@@ -576,7 +568,7 @@ export default async function FeaturePage({ params }: Props) {
 
           <nav className="collection-jump-links" aria-label="ページ内の案内">
             <a href={isGiftLanding && highlights[0] ? "#gift-candidate" : "#products"}>商品を見る</a>
-            {feature.selectionGuide && <a href="#selection-guide">選び方を読む</a>}
+            {(rice || feature.selectionGuide) && <a href="#selection-guide">選び方を読む</a>}
             {relatedGuide && (
               <Link href={`/feature/${relatedGuide.slug}`}>{relatedGuide.shortTitle}</Link>
             )}
@@ -586,6 +578,23 @@ export default async function FeaturePage({ params }: Props) {
       </header>
 
       {slug === "rice-cookers" && <RiceCookerComparison />}
+      {rice && (
+        <section id="selection-guide" className="collection-anchor mx-auto max-w-3xl px-5 py-8 leading-loose">
+          <h2 className="font-mincho text-2xl font-semibold">{riceGuide.heading}</h2>
+          <p className="mt-4">{riceGuide.paragraphs[0]}</p>
+          <table className="my-5 w-full text-left text-sm leading-relaxed">
+            <thead className="bg-washi-deep"><tr>{riceGuide.table[0].map((label) => <th scope="col" key={label} className="p-3">{label}</th>)}</tr></thead>
+            <tbody>{riceGuide.table.slice(1).map(([label, text]) => (
+              <tr key={label} className="border-b border-line">
+                <th scope="row" className="w-1/3 p-3">{label}</th><td className="p-3">{text}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <p>{riceGuide.paragraphs[1]}</p>
+          <a className="text-sm text-hinomaru underline" href={riceGuide.source.href}>{riceGuide.source.label}</a>
+          <Link href="/feature/food-origin-labels" className="mt-2 block text-hinomaru hover:underline">食品の「国産」と「国内製造」を読み分ける →</Link>
+        </section>
+      )}
 
       {isGiftLanding && highlights[0] && (
         <div id="gift-candidate" className="collection-anchor">
@@ -594,6 +603,20 @@ export default async function FeaturePage({ params }: Props) {
       )}
 
       <section id="products" className="collection-products mx-auto max-w-6xl px-5">
+        {rice ? riceGroups.map(({ label, items }, groupIndex) => (
+          <section key={label} className="mb-10">
+            <h2 className="border-b border-line pb-4 font-mincho text-2xl font-semibold">{label}</h2>
+            {items.length ? (
+              <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {items.map((product, index) => (
+                  <ProductCard key={product.id} product={product}
+                    index={index + (groupIndex ? riceGroups[0].items.length : 0)}
+                    surface="feature" surfaceKey={slug} />
+                ))}
+              </div>
+            ) : <p className="py-5 text-sumi-soft">現在、条件に合う商品はありません。</p>}
+          </section>
+        )) : null}
         {!isGiftLanding && highlights.length > 0 && (
           <div className="mb-14">
             <div className="border-b border-line pb-4">
@@ -625,32 +648,36 @@ export default async function FeaturePage({ params }: Props) {
             )}
           </div>
         )}
-        <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
-          <h2 className="font-mincho text-2xl font-semibold">
-            {isGiftLanding
-              ? "ほかの贈りものを見る"
-              : highlights.length > 0
-                ? "条件に合う商品をさらに見る"
-                : `${feature.shortTitle}の商品一覧`}
-          </h2>
-          <p className="shrink-0 text-sm text-sumi-soft">{remainingProducts.length}件</p>
-        </div>
-        {remainingProducts.length > 0 ? (
-          <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
-            {remainingProducts.map((product, index) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                index={index + highlights.length}
-                surface="feature"
-                surfaceKey={slug}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="py-10 text-center text-sumi-soft">
-            {products.length > 0 ? "条件に合う商品は上の比較欄に掲載しています。" : "条件に合う公開商品を準備中です。"}
-          </p>
+        {!rice && (
+          <>
+            <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
+              <h2 className="font-mincho text-2xl font-semibold">
+                {isGiftLanding
+                  ? "ほかの贈りものを見る"
+                  : highlights.length > 0
+                    ? "条件に合う商品をさらに見る"
+                    : `${feature.shortTitle}の商品一覧`}
+              </h2>
+              <p className="shrink-0 text-sm text-sumi-soft">{remainingProducts.length}件</p>
+            </div>
+            {remainingProducts.length > 0 ? (
+              <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+                {remainingProducts.map((product, index) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    index={index + highlights.length}
+                    surface="feature"
+                    surfaceKey={slug}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="py-10 text-center text-sumi-soft">
+                {products.length > 0 ? "条件に合う商品は上の比較欄に掲載しています。" : "条件に合う公開商品を準備中です。"}
+              </p>
+            )}
+          </>
         )}
       </section>
 

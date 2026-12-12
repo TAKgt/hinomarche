@@ -185,6 +185,10 @@ export async function searchRakuten(
 }
 
 export type RakutenOffer = {
+  itemCode: string;
+  itemUrl: string | null;
+  imageUrl: string | null;
+  captionReceived: boolean;
   title: string;
   description: string | null;
   price: number | null;
@@ -206,7 +210,12 @@ export function parseRakutenOffer(
   if (inStock && (typeof price !== "number" || !Number.isSafeInteger(price) || price <= 0)) {
     return null;
   }
+  const image = Array.isArray(item.mediumImageUrls) ? item.mediumImageUrls[0] : null;
   return {
+    itemCode,
+    itemUrl: typeof item.itemUrl === "string" && isRakutenDestinationUrl(item.itemUrl) ? item.itemUrl : null,
+    imageUrl: typeof image === "string" && isRakutenDestinationUrl(image) ? image : null,
+    captionReceived: typeof item.itemCaption === "string",
     title: item.itemName,
     description: item.itemCaption || null,
     price: inStock ? Number(price) : null,
@@ -219,7 +228,7 @@ export async function fetchRakutenOffer(itemCode: string): Promise<RakutenOffer 
     itemCode,
     availability: "0",
     hits: "1",
-    elements: "itemCode,itemName,itemCaption,itemPrice,availability",
+    elements: "itemCode,itemName,itemCaption,itemPrice,availability,itemUrl,mediumImageUrls",
   });
   if (items.length !== 1 || !items[0]) return null;
   return parseRakutenOffer(itemCode, items[0]);

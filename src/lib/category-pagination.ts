@@ -30,12 +30,14 @@ export function buildCategoryQuery({
   tier,
   priceFilter,
   reviewFilter,
+  donation,
   page = 1,
 }: {
   sort: SortKey;
   tier?: Tier;
   priceFilter?: PriceFilterKey;
   reviewFilter?: ReviewFilterKey;
+  donation?: boolean;
   page?: number;
 }): string {
   const params = new URLSearchParams();
@@ -43,12 +45,13 @@ export function buildCategoryQuery({
   if (tier) params.set("tier", tier);
   if (priceFilter) params.set("price", priceFilter);
   if (reviewFilter) params.set("reviews", reviewFilter);
+  if (donation) params.set("purchase", "donation");
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `?${query}` : "";
 }
 
-const FILTER_QUERY_KEYS = ["sort", "tier", "price", "reviews"] as const;
+const FILTER_QUERY_KEYS = ["sort", "tier", "price", "reviews", "purchase"] as const;
 
 /** 絞り込みURLだけをクロール対象から外し、カテゴリ本体と通常ページ送りは維持する。 */
 export function listingFilterLinkRel(href: string): "nofollow" | undefined {

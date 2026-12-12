@@ -1,3 +1,4 @@
+import { ArticleInfo } from "@/components/ArticleInfo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { shoyuFeature } from "@/lib/shoyu-feature";
@@ -21,6 +22,7 @@ export default function ShoyuFeaturePage() {
         <span aria-current="page">{shoyuFeature.shortTitle}</span>
       </nav>
       <h1 className="collection-title">{title}</h1>
+      <ArticleInfo article={{ title, description, slug, modified: "2026-12-12" }} />
       <p className="mt-4 leading-loose">
         「蔵付きの酵母で造った、本物の天然醸造醤油を選びたい」。そんなときは、瓶のラベルで「天然醸造」の表示を探し、蔵元の商品ページで「蔵付き酵母」の説明を読みます。天然醸造には醤油の製法に関する表示条件があり、蔵付き酵母という言葉からは、発酵に関わる酵母がどこにすんでいるかが分かります。
         <a className="text-hinomaru underline" href="https://www.jfftc.org/kiyaku/pdf/d05_H_shoyu.pdf">しょうゆの表示に関する公正競争規約・施行規則</a>・
@@ -92,7 +94,8 @@ export default function ShoyuFeaturePage() {
           手がかりが蔵の紹介だけなら、気になる一本の商品名を添えて「この醤油も蔵付き酵母で発酵させていますか」と尋ねられます。「本物ですか」と聞くよりも、自分が知りたい造り方に絞って確かめられます。
         </p>
       </section>
-      <footer className="mt-10 border-t border-line pt-5">
+      <footer className="mt-10 flex flex-wrap gap-5 border-t border-line pt-5">
+        <Link className="text-hinomaru underline" href="/feature/food-origin-labels">原材料欄の「国産」と「国内製造」を読み分ける</Link>
         <Link className="text-hinomaru underline" href="/category/food">
           食品・調味料の商品一覧へ
         </Link>

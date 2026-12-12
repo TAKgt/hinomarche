@@ -36,13 +36,14 @@ export function GiftProductHero({
         <ProductImpression productId={product.id} placement={placement} />
         <Link
           href={detailUrl}
+          aria-labelledby="gift-pick-heading"
           className="group flex min-h-[24rem] items-center justify-center overflow-hidden bg-[#fafafa] p-5 focus-visible:outline-2 focus-visible:outline-hinomaru sm:min-h-[32rem] md:p-10 lg:min-h-full"
         >
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- 外部モール画像
             <img
               src={productFeatureImageUrl(product.imageUrl)}
-              alt={title}
+              alt=""
               width={800}
               height={800}
               decoding="async"
@@ -99,7 +100,8 @@ export function GiftProductHero({
                 href={outboundUrl}
                 target="_blank"
                 rel="nofollow sponsored noopener"
-                aria-label={`${title}を${sourceLabel}で確認する`}
+                id="gift-pick-action"
+                aria-labelledby="gift-pick-heading gift-pick-action"
                 className="bg-hinomaru px-5 py-4 text-center text-sm font-medium text-white transition-colors hover:bg-hinomaru-deep"
               >
                 {sourceLabel}で送料・包装条件を見る

@@ -1,3 +1,4 @@
+import { ArticleInfo } from "@/components/ArticleInfo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { potteryFeature } from "@/lib/pottery-feature";
@@ -28,6 +29,7 @@ export default function PotteryMakersPage() {
         <span aria-current="page">{potteryFeature.shortTitle}</span>
       </nav>
       <h1 className="collection-title">{title}</h1>
+      <ArticleInfo article={{ title, description, slug, modified: "2026-12-12" }} />
       <p className="mt-5 leading-loose">ケーキをのせる白い取り皿なら、栃木県・よしざわ窯の鳥皿。ごはんをよそう茶碗なら、福岡県・翁明窯元（おうめいかまもと）の、細かな刻み模様が入った飯椀が候補になります。三重県には、ごはんを炊く鍋を作る山口陶器と、卵料理をそのまま食卓に出せる小さな器を作る長谷園があります。</p>
 
       <section className="mt-10">
@@ -80,7 +82,8 @@ export default function PotteryMakersPage() {
           <a className="text-hinomaru underline" href="https://store.igamono.jp/?pid=85154921">長谷園「エッグベーカー 小」の仕様と使い方</a>
         </p>
       </section>
-      <footer className="mt-10 border-t border-line pt-5">
+      <footer className="mt-10 flex flex-wrap gap-5 border-t border-line pt-5">
+        <Link className="text-hinomaru underline" href="/feature/japanese-tableware-regions">波佐見焼・美濃焼・有田焼の違いを読む</Link>
         <Link className="text-hinomaru underline" href="/category/tableware">
           食器・酒器・カトラリーの商品一覧へ
         </Link>

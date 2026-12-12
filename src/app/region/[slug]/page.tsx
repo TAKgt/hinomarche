@@ -1,3 +1,4 @@
+import { SELECTION_GUIDES } from "@/lib/selection-guides";
 import { hasFreshPrice } from "@/lib/product-price";
 import { kitchenShopsFeature } from "@/lib/kitchen-shops-feature";
 import { towelFeature } from "@/lib/towel-feature";
@@ -290,6 +291,9 @@ export default async function RegionPage({ params }: Props) {
           )}
 
           <nav className="collection-jump-links" aria-label="ページ内の案内">
+            {SELECTION_GUIDES.filter((guide) => guide.related.some((link) => link.href === "/region/" + slug)).map((guide) => (
+              <Link href={"/feature/" + guide.slug} key={guide.slug}>{guide.shortTitle}</Link>
+            ))}
             <a href="#products">商品を見る</a>
             {region.selectionGuide && <a href="#selection-guide">選び方を読む</a>}
             <a href="#related-regions">他の産地・工芸</a>

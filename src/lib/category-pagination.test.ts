@@ -92,3 +92,12 @@ test("sort・tier・price・reviewsを含むリンクはnofollowにする", () =
     assert.equal(listingFilterLinkRel(href), "nofollow");
   }
 });
+
+test("返礼品のページ送りは購入方法を保持し、単独でも複合でもnoindexにする", () => {
+  const query = buildCategoryQuery({ donation: true, sort: "reviews", tier: "high", page: 2 });
+  assert.equal(query, "?sort=reviews&tier=high&purchase=donation&page=2");
+  assert.equal(listingFilterLinkRel("/category/food?purchase=donation#category-products"), "nofollow");
+  for (const params of [{ purchase: "donation" }, Object.fromEntries(new URLSearchParams(query))]) {
+    assert.deepEqual(categoryListingSeo("food", params), { canonical: "/category/food", noindex: true });
+  }
+});

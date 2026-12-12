@@ -6,8 +6,8 @@ import { shoyuFeature } from "./shoyu-feature";
 import { towelFeature } from "./towel-feature";
 
 export const FEATURE_STORIES = [
-  ...ORIGIN_GUIDES,
   towelFeature,
+  ...ORIGIN_GUIDES,
   shoyuFeature,
   potteryFeature,
   kitchenShopsFeature,

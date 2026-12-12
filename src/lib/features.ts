@@ -389,10 +389,10 @@ export const FEATURES: FeatureDefinition[] = [
     title: "産地表示から探すお米・無洗米",
     shortTitle: "お米・無洗米",
     description:
-      "各地のお米や無洗米を比較できます。商品情報に記載された産地と、AI日本度の判定根拠を確認できます。",
+      "米袋の原料玄米欄で産地・品種・産年を読む方法と、精米時期との違いを紹介します。お米と無洗米は通常購入とふるさと納税の返礼品に分けて探せます。",
     categorySlugs: ["food", "emergency"],
     minScore: 80,
-    titleTermGroups: [["お米", "無洗米", "コシヒカリ", "ひとめぼれ", "はえぬき", "さがびより", "つや姫"]],
+    titleTermGroups: [["お米", "無洗米", "白米", "新米", "年産 米", "年産米", "米 令和", "あきたこまち", "ゆめぴりか", "ななつぼし", "コシヒカリ", "ひとめぼれ", "はえぬき", "さがびより", "つや姫"]],
     excludeTitleTerms: [
       "味噌",
       "みそ",
@@ -404,28 +404,6 @@ export const FEATURES: FeatureDefinition[] = [
       "佃煮",
       "加工品",
     ],
-    selectionGuide: {
-      title: "お米の年産・精米方法・内容量を比べる",
-      description:
-        "年産と産地、精米方法と内容量を確認すると、条件の違いを比べやすくなります。通常購入の商品とふるさと納税の返礼品は分けて確認します。",
-      points: [
-        {
-          title: "年産・産地・品種を確認する",
-          description:
-            "商品名が似ていても、年産、都道府県、品種は異なります。単一原料米か複数原料米かも含め、現在の表示を販売ページで確認してください。",
-        },
-        {
-          title: "精米方法と実容量を見る",
-          description:
-            "白米、無洗米、玄米の違いに加え、総重量と小分けの量を確認します。配送時期や保存場所も考え、消費できる量から選びます。",
-        },
-        {
-          title: "購入価格と寄附額を分ける",
-          description:
-            "通常購入の商品価格と、ふるさと納税の寄附額は意味が異なります。返礼品は、寄附条件と発送時期を自治体の販売ページで確認してください。",
-        },
-      ],
-    },
   },
   {
     slug: "domestic-pet-treats",
@@ -465,7 +443,11 @@ export function matchesFeatureProduct(
     return false;
   }
 
-  const normalizedTitle = product.title.toLocaleLowerCase("ja");
+  return matchesFeatureTitle(feature, product.title);
+}
+
+export function matchesFeatureTitle(feature: FeatureDefinition, title: string): boolean {
+  const normalizedTitle = title.toLocaleLowerCase("ja");
   if (
     (feature.excludeTitleTerms ?? []).some((term) =>
       normalizedTitle.includes(term.toLocaleLowerCase("ja")),

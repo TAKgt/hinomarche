@@ -1,3 +1,4 @@
+import { ArticleInfo } from "@/components/ArticleInfo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { towelFeature } from "@/lib/towel-feature";
@@ -21,6 +22,7 @@ export default function TowelFeaturePage() {
         <span aria-current="page">{towelFeature.shortTitle}</span>
       </nav>
       <h1 className="collection-title">{title}</h1>
+      <ArticleInfo article={{ title, description, slug, modified: "2026-12-12" }} />
       <p className="mt-4 leading-loose">
         日本のタオルの二大産地は、愛媛県の今治と大阪府の泉州です。贈り物に品質の目安がほしいときは、今治タオルのブランドマークが手がかりになります。洗面所で毎日取り替えるなら、泉州が得意とする「後晒し」のタオルに、薄手で重ねてしまいやすいものがあります。
         <a className="text-hinomaru underline" href="https://www.kansai.meti.go.jp/2tokkyo/02shiensaku/chiikidantaisyouhyou/brand_guidebook.pdf">近畿経済産業局「泉州タオル」</a>・
@@ -103,7 +105,18 @@ export default function TowelFeaturePage() {
       <section className="mt-10">
         <h2 className="font-mincho text-2xl font-semibold">今治の「5秒」と青梅の「1秒」は、何を測った数字？</h2>
         <p className="mt-4 leading-loose">
-          どちらも、小さなタオル片を水に浮かべ、沈み始めるまでの時間を見ています。今治タオルブランドの吸水性の基準は5秒以内。青梅のホットマンは、1cm角のタオル片が1秒以内に沈み始めることを、自社の「1秒タオル」の認定基準としています。今治は産地の組合が認定し、青梅の例はメーカーが自社製品を認定しています。
+          どちらも、小さなタオル片を水に浮かべ、沈み始めるまでの時間を見ています。
+        </p>
+        <table className="mt-4 w-full text-left text-sm leading-relaxed">
+          <thead><tr className="border-y border-line bg-washi-deep">
+            <th className="p-3" scope="col">認定の対象</th><th className="p-3" scope="col">認定する団体・企業</th><th className="p-3" scope="col">沈み始めるまで</th>
+          </tr></thead>
+          <tbody>
+            <tr className="border-b border-line"><th className="p-3" scope="row">今治タオルブランド</th><td className="p-3">今治タオル工業組合</td><td className="p-3">5秒以内</td></tr>
+            <tr className="border-b border-line"><th className="p-3" scope="row">1秒タオル</th><td className="p-3">ホットマン（青梅）</td><td className="p-3">1秒以内（1cm角の試験片）</td></tr>
+          </tbody>
+        </table>
+        <p className="mt-4 leading-loose">
           <a className="text-hinomaru underline" href="https://www.imabaritowel.jp/lab">今治タオルLAB「5秒ルール」</a>・
           <a className="text-hinomaru underline" href="https://hotman.co.jp/spcontents/hitotoki-cm.html">ホットマン「1秒タオル」の定義</a>
         </p>
@@ -116,7 +129,8 @@ export default function TowelFeaturePage() {
           <Link className="text-hinomaru underline" href="/region/senshu">泉州タオルの商品一覧</Link>から比較できます。
         </p>
       </section>
-      <footer className="mt-10 border-t border-line pt-5">
+      <footer className="mt-10 flex flex-wrap gap-5 border-t border-line pt-5">
+        <Link className="text-hinomaru underline" href="/feature/imabari-towel-gifts">贈り物にする今治タオルを比べる</Link>
         <Link className="text-hinomaru underline" href="/category/towel">
           タオル・寝具の商品一覧へ
         </Link>

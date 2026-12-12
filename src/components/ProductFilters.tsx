@@ -38,7 +38,7 @@ export function ProductFilters({
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       <label className="block min-w-0">
-        <span className="mb-1.5 block text-xs text-sumi-soft">価格帯</span>
+        <span className="mb-1.5 block text-xs text-sumi-soft">{hiddenFields.purchase === "donation" ? "寄付額" : "価格帯"}</span>
         <select
           name="price"
           defaultValue={priceFilter ?? ""}

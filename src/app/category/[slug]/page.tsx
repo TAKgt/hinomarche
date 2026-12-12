@@ -88,8 +88,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const category = (await getCategories()).find((c) => c.slug === slug);
   if (!category) notFound();
 
+  const donation = slug === "food" ? query.purchase === "donation" : undefined;
   const productPage = await getPublishedProductPage({
     categorySlug: slug,
+    donation,
     sort,
     tier,
     priceFilter,
@@ -98,8 +100,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   });
   if (requestedPage > productPage.totalPages) notFound();
   const { products, totalCount, currentPage, totalPages, pageSize } = productPage;
-  const resetHref = `/category/${slug}${buildCategoryQuery({ sort, tier })}`;
+  const resetHref = `/category/${slug}${buildCategoryQuery({ sort, tier, donation })}`;
   const previousHref = `/category/${slug}${buildCategoryQuery({
+    donation,
     sort,
     tier,
     priceFilter,
@@ -107,6 +110,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     page: currentPage - 1,
   })}`;
   const nextHref = `/category/${slug}${buildCategoryQuery({
+    donation,
     sort,
     tier,
     priceFilter,
@@ -179,6 +183,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             ※ AI日本度は商品情報をもとにした推定です。正確な生産国・原産地は販売ページでご確認ください。
           </p>
           <nav className="collection-jump-links" aria-label="ページ内の案内">
+            {slug === "food" && !donation && <Link rel="nofollow" href="/category/food?purchase=donation#category-products">ふるさと納税の返礼品</Link>}
             <a href="#category-products">商品を絞り込む</a>
             {ORIGIN_GUIDES.filter((guide) => guide.categorySlug === slug).map((guide) => (
               <Link key={guide.slug} href={`/feature/${guide.slug}`}>{guide.shortTitle}</Link>
@@ -188,6 +193,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 {towelFeature.shortTitle}する
               </Link>
             )}
+
             {slug === "food" && (
               <Link href={`/feature/${shoyuFeature.slug}`}>
                 {shoyuFeature.shortTitle}を読む
@@ -280,6 +286,22 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       )}
 
       <div id="category-products" className="collection-anchor mt-8 space-y-4 md:space-y-3 border-b border-line pb-4">
+        {slug === "food" && (
+          <nav aria-label="購入方法" className="grid grid-cols-2 gap-2 sm:max-w-md">
+            {[false, true].map((mode) => {
+              const href = "/category/food" + buildCategoryQuery({
+                sort, tier, reviewFilter, donation: mode,
+              }) + "#category-products";
+              return (
+                <Link key={String(mode)} href={href} rel={listingFilterLinkRel(href)}
+                  aria-current={mode === donation ? "page" : undefined}
+                  className="border border-line p-3 text-center text-sm aria-current:bg-sumi aria-current:text-white">
+                  {mode ? "ふるさと納税の返礼品" : "通常購入"}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
         <div className="md:flex md:items-center md:gap-2">
           <span className="block md:w-16 text-xs text-sumi-soft mb-1.5 md:mb-0">
             並び順
@@ -287,6 +309,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           <div className="flex gap-2 overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 pb-1 md:pb-0">
             {SORTS.map((s) => {
               const href = `/category/${slug}${buildCategoryQuery({
+                donation,
                 sort: s.key,
                 tier,
                 priceFilter,
@@ -303,7 +326,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                       : "border-line text-sumi-soft hover:border-sumi hover:text-sumi"
                   }`}
                 >
-                  {s.label}
+                  {donation ? s.label.replace("価格", "寄付額").replace("安い", "低い") : s.label}
                 </Link>
               );
             })}
@@ -316,6 +339,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           <div className="flex gap-2 overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 pb-1 md:pb-0">
             {TIERS.map((t) => {
               const href = `/category/${slug}${buildCategoryQuery({
+                donation,
                 sort,
                 tier: t.key,
                 priceFilter,
@@ -345,6 +369,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         priceFilter={priceFilter}
         reviewFilter={reviewFilter}
         hiddenFields={{
+          ...(donation ? { purchase: "donation" } : {}),
           ...(sort !== "featured" ? { sort } : {}),
           ...(tier ? { tier } : {}),
         }}
@@ -356,7 +381,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           <p>
             {priceFilter || reviewFilter
               ? "条件に合う商品がありませんでした。"
-              : "このカテゴリの商品はまだ掲載されていません。"}
+              : "現在、条件に合う商品はありません。価格を確認できた商品から掲載します。"}
           </p>
           {(priceFilter || reviewFilter) && (
             <Link
@@ -372,7 +397,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         <section className="mt-8" aria-labelledby="category-products-heading">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
             <h2 id="category-products-heading" className="font-mincho text-xl font-semibold">
-              掲載商品
+              {donation ? "ふるさと納税の返礼品" : "掲載商品"}
             </h2>
             <p className="text-right text-sm text-sumi-soft">
               全{totalCount}件・{currentPage}/{totalPages}ページ
@@ -433,6 +458,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           )}
         </section>
       )}
+
     </div>
   );
 }

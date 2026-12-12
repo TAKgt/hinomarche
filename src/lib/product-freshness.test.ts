@@ -224,3 +224,10 @@ test("元情報整合性: 同じ明示ラベルの認定番号・モデル年・
     );
   }
 });
+
+test("盛岘市や置換文字を含む根拠は保留し、盛岡市の表記は妨げない", () => {
+  for (const evidenceText of ["岩手県盛岘市産", "日本�", "国内生产", "縺ゅ"]) {
+    assert.ok(detectJudgmentConsistencyIssues(raw(), judgment({ evidenceText })).includes("invalid_evidence_text"));
+  }
+  assert.deepEqual(detectJudgmentConsistencyIssues(raw(), judgment({ evidenceText: "岩手県盛岡市産" })), []);
+});

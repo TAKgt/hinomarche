@@ -1,3 +1,5 @@
+import { SELECTION_GUIDES } from "./selection-guides";
+
 export type OriginGuide = {
   slug: string;
   shortTitle: string;
@@ -5,8 +7,10 @@ export type OriginGuide = {
   categorySlug: string;
   title: string;
   intro: string;
-  featureSlug: string;
-  linkLabel: string;
+  featureSlug?: string;
+  checked: string;
+  moreSources?: { href: string; label: string }[];
+  related: { href: string; label: string }[];
   source: { href: string; label: string };
   sections: {
     heading: string;
@@ -16,7 +20,9 @@ export type OriginGuide = {
 };
 
 export const ORIGIN_GUIDES: OriginGuide[] = [
+  ...SELECTION_GUIDES,
   {
+    checked: "2026年12月7日",
     slug: "rice-cooker-country",
     shortTitle: "タイガーの炊飯器の生産国を調べる",
     description: "同じ3合炊きでも、JPF-G型とJBS-G型は生産国が異なります。タイガー魔法瓶の仕様表で、品番と生産国を照らし合わせる方法を紹介します。",
@@ -24,7 +30,7 @@ export const ORIGIN_GUIDES: OriginGuide[] = [
     title: "タイガーの3合炊きは日本製？ 品番で生産国を確かめる方法",
     intro: "タイガー魔法瓶の3合炊きには、日本製と中国製があります。通販で「タイガー」「3合」まで絞ったら、候補の品番をメーカーの仕様表で探してみてください。",
     featureSlug: "rice-cookers",
-    linkLabel: "炊飯器の容量と加熱方式を比べる",
+    related: [{ href: "/feature/rice-cookers", label: "炊飯器の容量と加熱方式を比べる" }],
     source: {
       href: "https://www.tiger-corporation.com/ja/jpn/product/rice-cooker-comparison/",
       label: "タイガー魔法瓶「炊飯器仕様比較」",
@@ -51,6 +57,7 @@ export const ORIGIN_GUIDES: OriginGuide[] = [
     ],
   },
   {
+    checked: "2026年12月7日",
     slug: "green-tea-origin",
     shortTitle: "緑茶の「国内仕上げ」と茶葉の産地",
     description: "緑茶の袋で原料原産地や原産国名を読む方法を、国産と外国産の茶葉を混ぜた例や輸入茶を国内で小分けする例で解説します。",
@@ -58,7 +65,7 @@ export const ORIGIN_GUIDES: OriginGuide[] = [
     title: "緑茶の「国内仕上げ」は茶葉も国産という意味？",
     intro: "日本で仕上げた緑茶でも、茶葉が国産とは限りません。茶葉がどこで育ったかを知りたいときは、袋の「原料原産地」を探してみてください。",
     featureSlug: "japanese-green-tea",
-    linkLabel: "日本茶・緑茶を茶葉やティーバッグから探す",
+    related: [{ href: "/feature/japanese-green-tea", label: "日本茶・緑茶を茶葉やティーバッグから探す" }],
     source: {
       href: "https://www.caa.go.jp/policies/policy/food_labeling/food_labeling_act/assets/food_labeling_cms201_260401_25.pdf#page=27",
       label: "消費者庁「食品表示基準Q&A」別添、27ページの問5－2・問5－3",

@@ -1,3 +1,4 @@
+import { seasonalKeyword } from "./seasons";
 import {
   getCategories,
   getCategoryInventory,
@@ -196,6 +197,7 @@ export async function runIngest(): Promise<IngestSummary> {
   }
   summary.categorySlugs = categories.map((category) => category.slug);
 
+  const now = new Date();
   for (const category of categories) {
     if (searchSlugs && !searchSlugs.has(category.slug)) {
       summary.skippedSearchSlugs.push(category.slug);
@@ -203,7 +205,7 @@ export async function runIngest(): Promise<IngestSummary> {
     }
     // ジャンル増加後もCron時間とAPI費用を一定に保ち、検索語をカテゴリ別に巡回する。
     for (const keyword of categoryKeywordWindow(
-      category.searchKeywords,
+      [...new Set(category.searchKeywords.map((term) => seasonalKeyword(term, category.slug, now)).filter(Boolean))],
       keywordLimit,
       category.slug,
     )) {

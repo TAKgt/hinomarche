@@ -1,3 +1,4 @@
+import { ArticleInfo } from "@/components/ArticleInfo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { kitchenShopsFeature } from "@/lib/kitchen-shops-feature";
@@ -21,6 +22,7 @@ export default function KitchenShopsFeaturePage() {
         <span aria-current="page">{kitchenShopsFeature.shortTitle}</span>
       </nav>
       <h1 className="collection-title">{title}</h1>
+      <ArticleInfo article={{ title, description, slug, modified: "2026-12-12" }} />
       <p className="mt-4 leading-loose">
         燕三条駅で列車を待つ間にスプーンやフォークを選ぶなら、駅構内の「燕三条Wing」が便利です。鍋やざるまで手に取って比べたいときは、燕側出口から歩いて5分の「道の駅 燕三条地場産センター 物産館」へ。さらに足を延ばせるなら、調理用品のアウトレットと、包丁を握って選べるメーカー直営店もあります。
       </p>
@@ -101,7 +103,8 @@ export default function KitchenShopsFeaturePage() {
           店舗情報は2026年11月28日確認。取扱商品は一例です。特定の商品を目当てに訪ねる場合は、来店前に店舗へ在庫をご確認ください。
         </p>
       </section>
-      <footer className="mt-10 border-t border-line pt-5">
+      <footer className="mt-10 flex flex-wrap gap-5 border-t border-line pt-5">
+        <Link className="text-hinomaru underline" href="/feature/knife-regions">燕三条・堺・関の包丁を比べる</Link>
         <Link className="text-hinomaru underline" href="/region/tsubame-sanjo">燕三条の産地ページへ</Link>
       </footer>
     </article>

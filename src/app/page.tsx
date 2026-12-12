@@ -1,3 +1,4 @@
+import { navigationCategories, coreCategories } from "@/lib/category-navigation";
 import { ALL_FEATURES, FEATURE_STORIES } from "@/lib/feature-stories";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -27,12 +28,12 @@ const HOME_FEATURES = HOME_FEATURE_SLUGS.flatMap((slug) => {
   return feature ? [feature] : [];
 });
 
-const title = "日本製・国産の商品を探す｜生産国や産地で比較 | ヒノマルシェ";
+const title = "ヒノマルシェ｜日本製・国産の商品を産地と判定根拠から探す";
 const description =
   "日本製・国産の商品を探すときに、製造地や原材料の産地、メーカーを比較できます。炊飯器の品番や緑茶の表示の読み方も紹介します。";
 
 export const metadata: Metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: { canonical: "/" },
   openGraph: {
@@ -112,12 +113,39 @@ export default async function Home() {
             >
               目的から探す
             </Link>
+            {categories.some((c) => c.slug === "food") && (
+              <Link href="/category/food?purchase=donation#category-products" rel="nofollow" className="px-2 py-3 text-sm font-medium text-hinomaru hover:underline">
+                ふるさと納税の返礼品
+              </Link>
+            )}
             {products.length === 0 && (
               <Link id="featured" href="/recommended" className="scroll-mt-32 px-2 py-3 text-sm font-medium text-hinomaru hover:underline">
                 注目商品の一覧を見る →
               </Link>
             )}
           </nav>
+        </div>
+      </section>
+
+      <section className="border-b border-line bg-white/40">
+        <div className="mx-auto max-w-6xl px-5 py-10">
+          <h2 className="font-mincho text-2xl font-semibold md:text-3xl">産地・選び方ガイド</h2>
+          <div className="mt-5 grid gap-x-8 md:grid-cols-2">
+            {FEATURE_STORIES.map((story, index) => (
+              <Link
+                key={story.slug}
+                href={`/feature/${story.slug}`}
+                className={index === 0
+                  ? "flex items-center justify-between gap-3 border-y border-line bg-washi-deep px-4 py-5 font-mincho text-lg md:col-span-2 md:text-xl hover:text-hinomaru"
+                  : "flex items-center justify-between gap-3 border-b border-line py-4 leading-relaxed hover:text-hinomaru"}
+              >
+                <span>
+                  <span className="font-medium">{index === 0 ? story.title : story.shortTitle}</span>
+                  {index === 0 && <span className="mt-1 block text-sm text-sumi-soft">今治の「5秒」と青梅の「1秒」は何を測った数字？</span>}
+                </span><span aria-hidden className="text-hinomaru">→</span>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -154,23 +182,6 @@ export default async function Home() {
           </div>
         </section>
       )}
-
-      <section className="border-b border-line bg-white/40">
-        <div className="mx-auto max-w-6xl px-5 py-10">
-          <h2 className="font-mincho text-2xl font-semibold md:text-3xl">生産国や産地の見分け方</h2>
-          <div className="mt-5 grid gap-x-8 md:grid-cols-2">
-            {FEATURE_STORIES.map((story) => (
-              <Link
-                key={story.slug}
-                href={`/feature/${story.slug}`}
-                className="flex items-center justify-between gap-3 border-t border-line py-4 leading-relaxed hover:text-hinomaru"
-              >
-                {story.shortTitle}<span aria-hidden className="text-hinomaru">→</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
 
       <CommercialTopicNav
         topics={COMMERCIAL_TOPICS}
@@ -215,13 +226,13 @@ export default async function Home() {
           <p className="text-xs font-medium tracking-[0.35em] text-hinomaru">CATEGORIES</p>
           <h2 className="mt-2 font-mincho text-2xl font-semibold md:text-3xl">ジャンルから探す</h2>
           <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-1 md:grid-cols-3 lg:grid-cols-4">
-            {categories.map((category) => (
+            {navigationCategories(categories).map((category) => (
               <li key={category.slug}>
                 <Link
                   href={`/category/${category.slug}`}
                   className="group flex min-h-12 items-center justify-between gap-3 border-b border-line/80 py-2 text-sm sm:text-base"
                 >
-                  <span className="transition-colors group-hover:text-hinomaru">{category.name}</span>
+                  <span className={coreCategories.includes(category.slug) ? "font-semibold text-hinomaru-deep" : "transition-colors group-hover:text-hinomaru"}>{category.name}</span>
                   <span aria-hidden className="text-hinomaru">→</span>
                 </Link>
               </li>
